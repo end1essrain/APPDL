@@ -7,22 +7,18 @@
 **Search, download and install the apps you own, on iPhone and iPad.**
 Works with iPhone, iPad, Apple TV and Mac apps, including older versions and apps removed from sale.
 
-✨ **Public repo archived at v2.3.5 · For v2.3.6+ builds & matching source archives, visit [Afdian](https://afdian.com/a/mengangs) & [`@ipadn_bot`](https://t.me/ipadn_bot) · Announcements on [Official Telegram](https://t.me/ipadn_official)**
 
 [![Latest release](https://img.shields.io/github/v/release/mengangs/ipadn?label=latest&logo=github&logoColor=white&labelColor=2E3136&color=3A6EA5)](https://github.com/mengangs/ipadn/releases/latest)
-[![Telegram Channel](https://img.shields.io/badge/Telegram-%40ipadn__official-2C82A9?logo=telegram&logoColor=white&labelColor=2E3136)](https://t.me/ipadn_official)
 [![Downloads](https://img.shields.io/github/downloads/mengangs/ipadn/total?label=downloads&logo=icloud&logoColor=white&labelColor=2E3136&color=2D8A68)](https://github.com/mengangs/ipadn/releases)
 ![Requires](https://img.shields.io/badge/iOS%20%2F%20iPadOS-16%2B-525D73?logo=apple&logoColor=white&labelColor=2E3136)
 [![License](https://img.shields.io/github/license/mengangs/ipadn?label=license&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0xMiAzYTEgMSAwIDAgMC0xIDF2MUg1LjVhMSAxIDAgMSAwIDAgMmguMzhsLTIuNiA1LjJBMy41IDMuNSAwIDAgMCA2LjUgMTZhMy41IDMuNSAwIDAgMCAzLjIyLTMuOEw3LjEyIDdIMTF2MTJIN2ExIDEgMCAxIDAgMCAyaDEwYTEgMSAwIDEgMCAwLTJoLTRWN2gzLjg4bC0yLjYgNS4yQTMuNSAzLjUgMCAwIDAgMTcuNSAxNmEzLjUgMy41IDAgMCAwIDMuMjItMy44TDE4LjEyIDdoLjM4YTEgMSAwIDEgMCAwLTJIMTNWNGExIDEgMCAwIDAtMS0xeiIvPjwvc3ZnPg%3D%3D&labelColor=2E3136&color=525D73)](LICENSE)
 
 <p>
-  <a href="#support-ipadn"><img src="https://img.shields.io/badge/Support%20iPadn-Free%20%26%20Open%20Source%20%C2%B7%20Buy%20a%20Coffee-B0436E?style=for-the-badge&logo=githubsponsors&logoColor=white&labelColor=2E3136" alt="Support iPadn"></a>
-  <a href="https://afdian.com/a/mengangs"><img src="https://img.shields.io/badge/Afdian-Sponsor-6759A8?style=for-the-badge&logo=buymeacoffee&logoColor=white&labelColor=2E3136" alt="Afdian"></a>
 </p>
 
 [简体中文](README.md) · **English**
 
-[Download](https://github.com/mengangs/ipadn/releases/latest) · [Official Telegram](https://t.me/ipadn_official) · ❤️ [**Support iPadn**](#support-ipadn) · [TestFlight Guide](#testflight-experimental) · [Install a download](#installing-a-downloaded-app) · [FAQ](#frequently-asked-questions)
+[Download](https://github.com/mengangs/ipadn/releases/latest) · [TestFlight Guide](#testflight-experimental) · [Install a download](#installing-a-downloaded-app) · [FAQ](#frequently-asked-questions)
 
 </div>
 
@@ -30,15 +26,6 @@ Works with iPhone, iPad, Apple TV and Mac apps, including older versions and app
 > **Security Warning — Impersonation Site (`ipadn.cn`):** iPadn has **NO standalone official website**.
 > - The domain `ipadn.cn` is **NOT** registered, owned, or operated by the author and has **no affiliation whatsoever** with iPadn.
 > - Because iPadn handles Apple Account sign-in and 2FA, **never download IPAs or subscribe to signing sources from `ipadn.cn` or any unofficial site, and never enter your Apple Account credentials into unverified packages** (high risk of tampered builds, credential phishing, or fraud).
-> - **Only Official Channels:** Archived GitHub repo [github.com/mengangs/ipadn](https://github.com/mengangs/ipadn) (`v2.3.5`), Afdian [afdian.com/a/mengangs](https://afdian.com/a/mengangs), Official Telegram Channel [`@ipadn_official`](https://t.me/ipadn_official), and [`@ipadn_bot`](https://t.me/ipadn_bot) (for sponsor group access). Any site, package, or paid offer outside these channels is completely unaffiliated with the author.
-
-> [!IMPORTANT]
-> **Update & Distribution Notice (Starting v2.3.6)**:
-> - This public GitHub repository (`mengangs/ipadn`) **remains available as an archive at `v2.3.5`** (including Releases and `altstore-source.json`). No new code commits or public free IPA builds will be pushed here for `v2.3.6+`.
-> - Starting with **`v2.3.6`**, iPadn continues active maintenance under **GPL-2.0-or-later**. To curb unauthorized reselling and sustain development, **official unsigned IPAs (Standard & Lite) together with the matching main-repository source archive** are distributed via:
->   - **Afdian (One-Time Sponsorship)**: Make a one-time sponsorship on [**afdian.com/a/mengangs**](https://afdian.com/a/mengangs) (not a required monthly subscription — Afdian's UI only allows displaying "/month"; selecting multiple months for extra support is warmly welcome, and future new projects will open first to higher-tier sponsors), then DM your order ID to [**`@ipadn_bot`**](https://t.me/ipadn_bot) to automatically verify and receive an exclusive invite link to the sponsor group;
->   - **Overseas USDT (BEP20)**: After transferring the amount noted in our official channel to the BEP20 address below, DM your TxID or transfer screenshot to [**`@ipadn_bot`**](https://t.me/ipadn_bot) for manual review and direct DM delivery of the latest IPAs and matching source archive;
->   - **Release Announcements**: Follow our [Official Telegram Channel (`@ipadn_official`)](https://t.me/ipadn_official) (announcements only, no public IPA attachments; GitHub Issues remain read-only archive).
 
 <p align="center">
   <img src="docs/images/en/01-search.jpg" width="24%" alt="Search">
@@ -93,12 +80,11 @@ Works with iPhone, iPad, Apple TV and Mac apps, including older versions and app
 
 ## What’s new in 2.3.0
 
-> **v2.2.1 → v2.3.0 Milestone Jump**: Since the last GitHub release (**v2.2.1**), iPadn accumulated **20+ consecutive local feature & architecture iterations** before tagging **v2.3.0**—headlined by a brand-new **TestFlight hub (Experimental)**, an in-app Standard/Lite update picker, localized titles, and our official Telegram community hub.
+> **v2.2.1 → v2.3.0 Milestone Jump**: Since the last GitHub release (**v2.2.1**), iPadn accumulated **20+ consecutive local feature & architecture iterations** before tagging **v2.3.0**—headlined by a brand-new **TestFlight hub (Experimental)**, an in-app Standard/Lite update picker, localized titles, and expanded localization.
 
 - **🆕 TestFlight Hub, SINF Downloads & Unified Install (Experimental)**: Built a dedicated Store-styled **Account › TestFlight** page separating builds into **Testing**, **Incompatible**, and **Previously Tested**, with keyword filtering, localized app titles, and multi-account avatar switching. Supports live speed/ETA cards, injected SINF for zero-decrypt **Native Install** via `InstallCoordinator`, read-only projection into **Downloads** & Pro mode **Packages** (with `FairPlayCore` decryption resolution), and `TFNet` networking controls (Follow System / Force Direct / Force Proxy), automatic single direct bypass, DoH/fake-IP preflight diagnostics, and strictly redacted rotating logs.
 - **⬆️ In-App Update Variant Picker (`AppUpdateView`)**: Surface timely release alerts and pick **Standard** or **Lite** builds directly inside the update sheet with size and changelog preview.
 - **🌏 Localized Names & Polish**: Prefer localized app names across TestFlight, Store, Downloads, and Pro mode Packages, plus quick Bundle ID copy and responsive UI refinements.
-- **📢 Official Telegram Channel (All 11 Languages)**: Adds direct links to [https://t.me/ipadn_official](https://t.me/ipadn_official) in Account › Settings › Support iPadn and SupportView. iPadn stays free and open source, publishes new releases to Telegram first, and archives GitHub Issues as read-only.
 - ⚠️ **Experimental Notice & Disclaimer**: TestFlight is newly developed and subject to Apple server behavior, active invite eligibility, and network rules—treat it as experimental and test with a secondary account first. See the [TestFlight Experimental](#testflight-experimental) guide.
 - Standard and lite packages remain available for iOS / iPadOS 16 and later.
 
@@ -133,7 +119,7 @@ Works with iPhone, iPad, Apple TV and Mac apps, including older versions and app
 
 The interface follows the App Store's design. Appearance follows the system and the icon is dark by default (both can be changed in Settings), with Dynamic Type, the iPad sidebar and alternate app icons.
 
-**Languages:** English, Simplified Chinese, Traditional Chinese, Japanese, Korean, Russian, Spanish, French, German, Portuguese (Brazil) and Arabic, with a right-to-left layout for Arabic. iPadn follows the system language; to choose a different one for iPadn only, use Settings › iPadn › Language. English was refined by a community contributor and the other languages are machine-assisted translations; corrections are welcome in our [Official Telegram Channel](https://t.me/ipadn_official) or a pull request.
+**Languages:** English, Simplified Chinese, Traditional Chinese, Japanese, Korean, Russian, Spanish, French, German, Portuguese (Brazil) and Arabic, with a right-to-left layout for Arabic. iPadn follows the system language; to choose a different one for iPadn only, use Settings › iPadn › Language. English was refined by a community contributor and the other languages are machine-assisted translations; corrections are welcome through a pull request.
 
 ## Getting started
 
@@ -299,7 +285,7 @@ The first Mac download fetches about 47 MB of extra components, which are reused
 1. Open **Account › TestFlight** and sign in or switch accounts via the top-right avatar (TestFlight sessions are stored per DSID and intentionally isolated from iOS App Store sessions, so TF may ask for its own initial sign-in).
 2. Apps are grouped into three buckets: **Testing** (active downloadable builds; apps offering multiple platforms such as iOS and Apple TV can be switched and downloaded directly on the detail page), **Incompatible** (macOS / visionOS / iPad-only builds), and **Previously Tested** (expired or retired builds shown read-only).
 3. Tap download for live speed/ETA progress. Downloaded builds include injected SINF bound to your `ApplicationDSID` and run directly via **Native Install** (with device pairing + LocalDevVPN) **without needing decryption or re-signing**, or can be exported/shared and inspected/decrypted under Pro mode › **Packages** when App Group access is available.
-4. If catalog loading stalls or fails with network/401 errors, open **Network & Diagnostics** inside TestFlight to switch between **Follow System / Force Direct / Force Proxy**, check DNS/fake-IP preflight results, and copy strictly redacted logs when reporting under the release post in [Official Telegram](https://t.me/ipadn_official).
+4. If catalog loading stalls or fails with network/401 errors, open **Network & Diagnostics** inside TestFlight to switch between **Follow System / Force Direct / Force Proxy**, check DNS/fake-IP preflight results, and copy strictly redacted logs for local troubleshooting.
 
 ## Pro mode
 
@@ -425,7 +411,7 @@ Due to Apple TestFlight server rules, only active **iOS / iPadOS** builds that y
 <details>
 <summary><b>Why does TestFlight ask to sign in again, or hit 401 / loading errors?</b></summary>
 
-TestFlight uses an isolated Mac/akd session store scoped per DSID and separated from iOS App Store decryption sessions, so TF may request its own initial sign-in (testing with a secondary account first is recommended). If loading stalls or throws 401/network errors, open **Network & Diagnostics** inside TestFlight to switch between Follow System / Force Direct / Force Proxy, inspect DoH/fake-IP preflight status, and copy redacted diagnostics to our [Official Telegram Channel](https://t.me/ipadn_official).
+TestFlight uses an isolated Mac/akd session store scoped per DSID and separated from iOS App Store decryption sessions, so TF may request its own initial sign-in (testing with a secondary account first is recommended). If loading stalls or throws 401/network errors, open **Network & Diagnostics** inside TestFlight to switch between Follow System / Force Direct / Force Proxy, inspect DoH/fake-IP preflight status, and copy redacted diagnostics for local troubleshooting.
 </details>
 
 <details>
@@ -439,38 +425,6 @@ On mainland Chinese networks Apple redirects other regions' App Store pages to C
 
 No. Removing an account only clears that account's sign-in details and purchase records.
 </details>
-
-## Support iPadn
-
-<div align="center">
-
-<sub>❤️ ❤️ ❤️</sub>
-
-iPadn is **free, open source and ad-free**.<br>
-If it saves you time or you simply enjoy it, you're welcome to buy the author a coffee ☕<br>
-Your support keeps the updates coming.
-
-<a href="https://afdian.com/a/mengangs"><img src="https://img.shields.io/badge/Afdian-Buy%20me%20a%20coffee-6759A8?style=for-the-badge&logo=buymeacoffee&logoColor=white&labelColor=2E3136" alt="Afdian"></a>
-<img src="https://img.shields.io/badge/USDT-BEP20-2D8A68?style=for-the-badge&logo=tether&logoColor=white&labelColor=2E3136" alt="USDT BEP20">
-
-| Afdian (Alipay, WeChat Pay) | USDT (BNB Smart Chain / BEP20) |
-| :---: | :---: |
-| [**afdian.com/a/mengangs**](https://afdian.com/a/mengangs)<br><sub>One-time sponsorship (not required monthly; UI shows "/month")<br>Selecting multiple months for extra support keeps updates going strong — future new projects open first to top sponsors</sub> | <img src="docs/images/usdt-bep20.png" width="180" alt="USDT QR code"><br><code>0x5f0cff7587b9fc305f9fa626135789bd5100818e</code> |
-
-<sub>Before sending USDT, check that the network is BEP20 and the address matches exactly; funds sent on another network or in another token may be lost.<br>After transferring the amount listed in our official channel, DM your TxID or transfer screenshot to <a href="https://t.me/ipadn_bot">@ipadn_bot</a> for manual verification and direct DM delivery of the latest unsigned IPAs &amp; matching main-repository source archive.</sub>
-
-### Sponsors
-
-<a href="https://afdian.com/a/mengangs"><img src="https://raw.githubusercontent.com/mengangs/ipadn/updates/sponsors.svg" width="820" alt="iPadn Sponsors"></a>
-
-</div>
-
-## Updates & Official Channels
-
-- **Public Repo Archive (`v2.3.5`)**: This public GitHub repository (including Releases and `altstore-source.json`) stays preserved at **`v2.3.5`** and will not receive `v2.3.6+` code commits or public IPA builds.
-- **Getting `v2.3.6+` Builds & Source**: Make a one-time sponsorship on [**Afdian (`afdian.com/a/mengangs`)**](https://afdian.com/a/mengangs) (not a monthly subscription — platform UI only displays "/month") and verify your order ID with [**`@ipadn_bot`**](https://t.me/ipadn_bot) to join the sponsor group; overseas users may transfer USDT (BEP20) to the address above and DM `@ipadn_bot` with their TxID or screenshot for manual review and DM delivery.
-- **Official Telegram Channel**: 👉 [**https://t.me/ipadn_official**](https://t.me/ipadn_official) (announcement-only channel; builds and discussions take place inside the sponsor group).
-- **GitHub Issues Read-Only Archive**: Historical issues (#1–#106) stay preserved as a read-only archive; to build the archived `v2.3.5` release from source, see [BUILDING.md](iPadn-iOS/BUILDING.md).
 
 ## Acknowledgements
 
