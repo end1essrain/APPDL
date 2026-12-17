@@ -190,15 +190,6 @@ private struct AccountSettingsRow: View {
     var body: some View {
         HStack {
             Label("设置", systemImage: "gearshape")
-            if let update = store.appUpdate {
-                Spacer()
-                Text("可更新 v\(update.version)")
-                    .font(.caption.weight(.semibold))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .foregroundStyle(UX.onAccent)
-                    .background(UX.tint, in: Capsule())
-            }
         }
     }
 }
