@@ -397,8 +397,6 @@ struct ToolSettings: Codable, Equatable {
     var watchNotifications = true
     /// Lets a followed paid app have a target price for drop notifications.
     var targetPrices = true
-    /// Checks GitHub for new iPadn releases, with a notification.
-    var appUpdateCheck = true
     /// Storefronts shown in the search page region picker.
     var searchRegions = StoreRegions.defaultSearchRegions
     /// Storefronts compared on the price page and tracked for followed apps.
@@ -500,7 +498,6 @@ struct ToolSettings: Codable, Equatable {
             baseCurrency = decodedCurrency
         }
         compatibleDownloadMode = try values.decodeIfPresent(Bool.self, forKey: .compatibleDownloadMode) ?? compatibleDownloadMode
-        appUpdateCheck = try values.decodeIfPresent(Bool.self, forKey: .appUpdateCheck) ?? appUpdateCheck
         useSignerCache = try values.decodeIfPresent(Bool.self, forKey: .useSignerCache) ?? useSignerCache
         appearance = try values.decodeIfPresent(String.self, forKey: .appearance) ?? appearance
         if !["system", "light", "dark"].contains(appearance) { appearance = "system" }
