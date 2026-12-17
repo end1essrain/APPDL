@@ -157,10 +157,7 @@ struct iPadnApp: App {
                         AutoInstall.presentSoon(store)
                     }
                 }
-                .task {
-                    guard !LocalResources.isPreview, store.settings.appUpdateCheck else { return }
-                    await store.checkAppUpdate()
-                }
+                
         }
         .onChange(of: scenePhase) { phase in
             if !LocalResources.isPreview { AppLock.shared.sceneChanged(to: phase) }
@@ -170,17 +167,14 @@ struct iPadnApp: App {
                 store.downloads.resumeAutoInstalls()
                 AutoInstall.presentNext(store)
                 DownloadActivity.shared.sync()
-                if !LocalResources.isPreview, store.settings.appUpdateCheck {
-                    Task { await store.checkAppUpdate() }
-                }
-            }
+             }
             guard phase == .background, !LocalResources.isPreview else { return }
             TemporaryExportSweeper.sweepStaleFiles(maxAge: 900)
             // Session cookies kept in memory must survive the app being closed.
             store.apple.saveLiveCookies()
             // Only worth waking up for when there is something to check.
             if (store.settings.updateNotifications && store.downloads.jobs.contains(where: { $0.status == .completed && $0.updateKey != nil }))
-                || (store.settings.watchNotifications && !store.favorites.isEmpty) || store.settings.appUpdateCheck {
+                || (store.settings.watchNotifications && !store.favorites.isEmpty) {
                 UpdateCheckScheduler.schedule()
             } else {
                 UpdateCheckScheduler.cancel()
