@@ -346,7 +346,7 @@ struct RootView: View {
                         Section {
                             ForEach(destinations, id: \.id) { item in
                                 Label(item.title, systemImage: item.symbol)
-                                    .badge(item.id == .downloads ? downloadsBadge : (item.id == .accounts && store.appUpdate != nil ? 1 : 0))
+                                    .badge(item.id == .downloads ? downloadsBadge : 0)
                                     .tag(item.id)
                             }
                         }
@@ -390,7 +390,6 @@ struct RootView: View {
                         .tag(TabID.purchased)
                     pageStack(.accounts)
                         .tabItem { tabLabel(accountsDestination) }
-                        .badge(store.appUpdate != nil ? 1 : 0)
                         .tag(TabID.accounts)
                 }
                 .toolbarBackground(.visible, for: .tabBar)
@@ -644,10 +643,6 @@ private struct AccountNavigationDestinationsModifier: ViewModifier {
                     StorageView()
                 case .versionSource(let id):
                     VersionSourceRouteDestination(sourceID: id)
-                case .appUpdate:
-                    AppUpdateRouteDestination()
-                case .support:
-                    SupportView()
                 }
             }
             .onAppear { store.accountNav.notePresented(route) }
@@ -724,36 +719,6 @@ private struct VersionSourceRouteDestination: View {
             .compatibleOnChange(of: store.settings.versionSources.map(\.id)) { ids in
                 if !ids.contains(sourceID) { dismiss() }
             }
-    }
-}
-
-private struct AppUpdateRouteDestination: View {
-    @EnvironmentObject private var store: ToolStore
-    @Environment(\.dismiss) private var dismiss
-    @State private var cachedRelease: AppRelease?
-
-    var body: some View {
-        Group {
-            if let release = store.appUpdate ?? cachedRelease {
-                AppUpdateView(release: release)
-            } else {
-                Color.clear
-            }
-        }
-        .onAppear {
-            if let current = store.appUpdate {
-                cachedRelease = current
-            } else if cachedRelease == nil {
-                dismiss()
-            }
-        }
-        .compatibleOnChange(of: store.appUpdate == nil) { isNil in
-            if !isNil, let current = store.appUpdate {
-                cachedRelease = current
-            } else if isNil {
-                dismiss()
-            }
-        }
     }
 }
 
