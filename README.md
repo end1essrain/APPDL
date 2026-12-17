@@ -7,22 +7,18 @@
 **在 iPhone 和 iPad 上搜索、下载、安装你拥有的 App。**
 支持 iPhone、iPad、Apple TV 与 Mac 应用，包括历史版本与已下架应用。
 
-✨ **本公开仓库归档留存于 v2.3.5 · v2.3.6 起新版本请通过 [爱发电](https://afdian.com/a/mengangs) 与 [`@ipadn_bot`](https://t.me/ipadn_bot) 获取 · 公告见 [官方 Telegram 频道](https://t.me/ipadn_official)**
 
 [![最新版本](https://img.shields.io/github/v/release/mengangs/ipadn?label=%E6%9C%80%E6%96%B0%E7%89%88%E6%9C%AC&logo=github&logoColor=white&labelColor=2E3136&color=3A6EA5)](https://github.com/mengangs/ipadn/releases/latest)
-[![Telegram 频道](https://img.shields.io/badge/Telegram-%40ipadn__official-2C82A9?logo=telegram&logoColor=white&labelColor=2E3136)](https://t.me/ipadn_official)
 [![下载量](https://img.shields.io/github/downloads/mengangs/ipadn/total?label=%E4%B8%8B%E8%BD%BD%E9%87%8F&logo=icloud&logoColor=white&labelColor=2E3136&color=2D8A68)](https://github.com/mengangs/ipadn/releases)
 ![系统要求](https://img.shields.io/badge/iOS%20%2F%20iPadOS-16%2B-525D73?logo=apple&logoColor=white&labelColor=2E3136)
 [![许可证](https://img.shields.io/github/license/mengangs/ipadn?label=%E8%AE%B8%E5%8F%AF%E8%AF%81&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0xMiAzYTEgMSAwIDAgMC0xIDF2MUg1LjVhMSAxIDAgMSAwIDAgMmguMzhsLTIuNiA1LjJBMy41IDMuNSAwIDAgMCA2LjUgMTZhMy41IDMuNSAwIDAgMCAzLjIyLTMuOEw3LjEyIDdIMTF2MTJIN2ExIDEgMCAxIDAgMCAyaDEwYTEgMSAwIDEgMCAwLTJoLTRWN2gzLjg4bC0yLjYgNS4yQTMuNSAzLjUgMCAwIDAgMTcuNSAxNmEzLjUgMy41IDAgMCAwIDMuMjItMy44TDE4LjEyIDdoLjM4YTEgMSAwIDEgMCAwLTJIMTNWNGExIDEgMCAwIDAtMS0xeiIvPjwvc3ZnPg%3D%3D&labelColor=2E3136&color=525D73)](LICENSE)
 
 <p>
-  <a href="#支持-ipadn"><img src="https://img.shields.io/badge/%E6%94%AF%E6%8C%81%20iPadn-%E5%85%8D%E8%B4%B9%E5%BC%80%E6%BA%90%20%C2%B7%20%E8%AF%B7%E4%BD%9C%E8%80%85%E5%96%9D%E6%9D%AF%E5%92%96%E5%95%A1-B0436E?style=for-the-badge&logo=githubsponsors&logoColor=white&labelColor=2E3136" alt="支持 iPadn"></a>
-  <a href="https://afdian.com/a/mengangs"><img src="https://img.shields.io/badge/%E7%88%B1%E5%8F%91%E7%94%B5-%E8%B5%9E%E5%8A%A9%E6%94%AF%E6%8C%81-6759A8?style=for-the-badge&logo=buymeacoffee&logoColor=white&labelColor=2E3136" alt="爱发电赞助"></a>
 </p>
 
 **简体中文** · [English](README_EN.md)
 
-[下载](https://github.com/mengangs/ipadn/releases/latest) · [Telegram 官方频道](https://t.me/ipadn_official) · ❤️ [**支持 iPadn**](#支持-ipadn) · [TestFlight 说明](#testflight-实验性新功能) · [安装下载的应用](#安装下载的应用) · [常见问题](#常见问题)
+[下载](https://github.com/mengangs/ipadn/releases/latest) · [TestFlight 说明](#testflight-实验性新功能) · [安装下载的应用](#安装下载的应用) · [常见问题](#常见问题)
 
 </div>
 
@@ -30,15 +26,6 @@
 > **防仿冒安全声明：iPadn 目前没有任何独立官网！**
 > - 网站 `ipadn.cn` **并非**作者注册或运营，与本人及 iPadn 项目**没有任何关系**，属未经授权的仿冒站点。
 > - iPadn 需要登录 Apple ID 与双重验证，**切勿从 `ipadn.cn` 或任何非官方站点 / 第三方签名源下载安装包，也不要在来源不明的安装包中输入 Apple 账号、密码或验证码**，谨防安装包被篡改投毒、钓鱼窃取账号或假冒收费诈骗。
-> - **唯一官方渠道**：公开归档仓库 [github.com/mengangs/ipadn](https://github.com/mengangs/ipadn)（停留在 `v2.3.5`）、爱发电 [afdian.com/a/mengangs](https://afdian.com/a/mengangs)、官方 Telegram 公告频道 [`@ipadn_official`](https://t.me/ipadn_official) 与官方验证助手 [`@ipadn_bot`](https://t.me/ipadn_bot)（核验进赞助群）。任何非上述渠道分发的网站、安装包或收费行为均与作者无关，由此造成的风险与损失请自行承担。
-
-> [!IMPORTANT]
-> **后续版本更新与分发方式说明（v2.3.6 起）**：
-> - 本公开 GitHub 仓库（`mengangs/ipadn`）将**保留不删库，代码与公开 Release / AltStore 源均永久停留在 `v2.3.5` 归档留存**，后续不再向本公开库推送新版本代码或公开免费成品安装包。
-> - 自 **`v2.3.6`** 起，项目继续遵循 **GPL-2.0-or-later** 开源协议并持续在本地迭代。为减少未经授权的倒卖并维持长期维护，**官方编译版未签名 IPA（标准版 / 精简版）及同版本主仓库源码归档**统一通过以下方式获取：
->   - **爱发电赞助（一次性）**：前往 [**afdian.com/a/mengangs**](https://afdian.com/a/mengangs) 完成一次性赞助后（非强制按月缴费，仅因爱发电平台限制页面显示为「月」；也欢迎多选月份多多支持，后续新项目将优先向高赞助用户开放），复制订单号私聊 [**`@ipadn_bot`**](https://t.me/ipadn_bot) 自动核验，即可获取专属邀请链接进入赞助群下载新版安装包与源码归档；
->   - **海外 USDT（BEP20）赞助**：按官方频道说明转账至下方 BEP20 地址后，将交易哈希（TxID）或转账截图私聊发送给 [**`@ipadn_bot`**](https://t.me/ipadn_bot)，人工核对后会直接通过 Bot 私聊发送新版安装包与同版本主仓库源码归档；
->   - **版本更新公告**：请关注 [官方 Telegram 频道 (`@ipadn_official`)](https://t.me/ipadn_official)（本频道仅发布更新公告，不上传安装包文件；GitHub Issues 保持只读历史归档）。
 
 <p align="center">
   <img src="docs/images/zh/01-search.jpg" width="24%" alt="搜索应用">
@@ -98,7 +85,6 @@
 - **🆕 TestFlight 主页、下载与原生安装（实验性新功能）**：在「账号 › TestFlight」从零构建原生 Store 风格页面，按「测试中 / 平台不兼容 / 以往测试」分类浏览、搜索并多账号切换；支持实时速度与 ETA 进度条下载、SINF 注入与 `InstallCoordinator` 统一安装（原生安装可免解密免重签直装运行），并接入专业模式「应用包」与 `FairPlayCore` 解密定位；内置 `TFNet` 网络三模式、代理失败自动直连旁路、DoH/Fake-IP 预检及严格脱敏的轮转诊断日志。
 - **⬆️ 应用内更新弹窗升级（`AppUpdateView`）**：当发现 iPadn 新版本时，直接在应用内提示并支持一键切换 **标准版 / 精简版**、核对体积与更新说明后下载。
 - **🌏 本地化名称与界面打磨**：TestFlight、商店列表、「下载」及专业模式「应用包」列表全面支持中文等本地化应用名称显示；补充包体详情元数据与一键复制 `Bundle ID`，优化滚动性能与视觉质感。
-- **📢 接入官方 Telegram 频道（11 种语言同步）**：在「账号 › 设置 › 支持 iPadn」下方及支持详情页加入 [官方 Telegram 频道](https://t.me/ipadn_official) 入口；继续保持免费开源，新版优先于频道发布，GitHub Issues 停止受理并保留历史只读归档。
 - ⚠️ **实验性与免责提醒**：TestFlight 为全新开发功能，受 Apple 服务端策略、测试资格与网络规则影响，存在一定不稳定性；仅建议管理个人合法授权的测试应用，建议先用备用账号体验，详见下方 [TestFlight 实验性新功能](#testflight-实验性新功能) 说明。
 - 继续提供标准版和精简版，支持 iOS / iPadOS 16 及更新版本。
 
@@ -133,7 +119,7 @@
 
 界面参考 App Store 设计，外观默认跟随系统、图标默认深色（都可在设置中更改），支持动态字体和 iPad 侧栏，还可以在设置中更换应用图标。
 
-**界面语言**：简体中文、繁體中文、English、日本語、한국어、Русский、Español、Français、Deutsch、Português (Brasil)、العربية，阿拉伯语使用从右到左的排版。iPadn 跟随系统语言，也可以在「设置 › iPadn › 语言」中单独设置。英文由社区贡献者完善，其他语言为机器辅助翻译，欢迎在 [官方 Telegram 频道](https://t.me/ipadn_official) 或 Pull Request 中纠错。
+**界面语言**：简体中文、繁體中文、English、日本語、한국어、Русский、Español、Français、Deutsch、Português (Brasil)、العربية，阿拉伯语使用从右到左的排版。iPadn 跟随系统语言，也可以在「设置 › iPadn › 语言」中单独设置。英文由社区贡献者完善，其他语言为机器辅助翻译，欢迎通过 Pull Request 纠错。
 
 ## 开始使用
 
@@ -299,7 +285,7 @@ tun:
 1. 打开 **账号 › TestFlight**，登录或通过右上角头像切换你已加入 TestFlight 测试的 Apple 账号（TestFlight 与主站 iOS 解密会话按 DSID 各自独立持久化，不串号，因此首次进入 TF 可能需要单独完成一次认证）。
 2. 列表自动归类为三栏：**测试中**（活跃可下载构建，若应用同时提供 iOS 与 Apple TV 等平台测试包，可在详情页切换平台直接下载）、**平台不兼容**（如仅限 Mac / visionOS / 仅限 iPad 的测试版）与 **以往测试**（已过期或已移除的旧列表，只读展示）。
 3. 点按下载可实时查看下载速度与剩余时间；带有注入 SINF 的加密包体通过 **原生安装**（需完成本机配对并开启 LocalDevVPN）可直接安装运行，**无需解密或重签**。你也可以将其导出/分享，或在开启「专业模式」后于 **应用包** 页进行本地查看与 `FairPlayCore` 解密。
-4. 若遇到无法加载目录、卡在加载或 401/网络异常，点开 TF 页内的 **网络与诊断**：可在 **跟随系统 / 强制直连 / 强制代理** 间切换，查看 DNS 路径与 Fake-IP 预检，并一键复制严格脱敏的诊断日志到 [官方 Telegram 频道](https://t.me/ipadn_official) 对应版本贴文下反馈。
+4. 若遇到无法加载目录、卡在加载或 401/网络异常，点开 TF 页内的 **网络与诊断**：可在 **跟随系统 / 强制直连 / 强制代理** 间切换，查看 DNS 路径与 Fake-IP 预检，并复制严格脱敏的诊断日志用于本地排查。
 
 ## 专业模式
 
@@ -425,7 +411,7 @@ Apple 只允许下载你的账号拥有许可的应用。版本也可能已经�
 <details>
 <summary><b>为什么 TestFlight 要重新登录，或者遇到 401 / 加载失败怎么办？</b></summary>
 
-为了防串号与安全隔离，TestFlight 会话（Mac/akd 作用域）与主站解密会话（iOS 作用域）按账号 DSID 分开持久化保存，因此首次使用或会话过期时可能需要单独认证一次（建议先用备用/测试号体验）。若遇到卡在加载、401 或代理不通，可在 TF 页面内点开「网络与诊断」，切换 **跟随系统 / 强制直连 / 强制代理**，查看 DoH 与 Fake-IP 预检，并复制脱敏日志到 [官方 Telegram 频道](https://t.me/ipadn_official) 反馈。
+为了防串号与安全隔离，TestFlight 会话（Mac/akd 作用域）与主站解密会话（iOS 作用域）按账号 DSID 分开持久化保存，因此首次使用或会话过期时可能需要单独认证一次（建议先用备用/测试号体验）。若遇到卡在加载、401 或代理不通，可在 TF 页面内点开「网络与诊断」，切换 **跟随系统 / 强制直连 / 强制代理**，查看 DoH 与 Fake-IP 预检，并复制脱敏日志用于本地排查。
 </details>
 
 <details>
@@ -439,38 +425,6 @@ Apple 只允许下载你的账号拥有许可的应用。版本也可能已经�
 
 不会。移除账号只清除该账号的登录信息和已购记录。
 </details>
-
-## 支持 iPadn
-
-<div align="center">
-
-<sub>❤️ ❤️ ❤️</sub>
-
-iPadn **免费、开源、没有广告**。<br>
-如果它帮你省下了时间，或者你只是喜欢这个项目，欢迎请作者喝杯咖啡 ☕<br>
-你的鼓励是持续更新的动力。
-
-<a href="https://afdian.com/a/mengangs"><img src="https://img.shields.io/badge/%E7%88%B1%E5%8F%91%E7%94%B5-%E8%AF%B7%E4%BD%9C%E8%80%85%E5%96%9D%E6%9D%AF%E5%92%96%E5%95%A1-6759A8?style=for-the-badge&logo=buymeacoffee&logoColor=white&labelColor=2E3136" alt="爱发电"></a>
-<img src="https://img.shields.io/badge/USDT-BEP20-2D8A68?style=for-the-badge&logo=tether&logoColor=white&labelColor=2E3136" alt="USDT BEP20">
-
-| 爱发电（支付宝、微信） | USDT（BNB Smart Chain / BEP20） |
-| :---: | :---: |
-| [**afdian.com/a/mengangs**](https://afdian.com/a/mengangs)<br><sub>一次性赞助（非强制按月，仅因平台限制显示为「月」）<br>也欢迎多选月份多多支持，更有更新动力；后续新项目优先向高赞助用户开放</sub> | <img src="docs/images/usdt-bep20.png" width="180" alt="USDT 收款二维码"><br><code>0x5f0cff7587b9fc305f9fa626135789bd5100818e</code> |
-
-<sub>转账 USDT 前请核对网络为 BEP20、地址完全一致，其他网络或币种转入可能无法找回。<br>海外用户按官方频道说明转账对应金额后，将交易哈希（TxID）或转账截图私聊发送给 <a href="https://t.me/ipadn_bot">@ipadn_bot</a>，核对后会直接通过 Bot 发送新版安装包与同版本主仓库源码归档。</sub>
-
-### 感谢赞助者
-
-<a href="https://afdian.com/a/mengangs"><img src="https://raw.githubusercontent.com/mengangs/ipadn/updates/sponsors.svg" width="820" alt="iPadn 赞助者"></a>
-
-</div>
-
-## 后续版本与官方渠道说明
-
-- **公开仓库归档（v2.3.5）**：本公开 GitHub 仓库（含 Releases 与 `altstore-source.json`）保持在 **`v2.3.5`** 归档留存，不再同步 `v2.3.6+` 新版本代码或公开安装包。
-- **v2.3.6+ 获取新版与源码**：请前往 [**爱发电 (`afdian.com/a/mengangs`)**](https://afdian.com/a/mengangs) 完成一次性赞助（非按月缴费，仅因爱发电平台限制显示为「月」）后，通过 [**`@ipadn_bot`**](https://t.me/ipadn_bot) 验证订单号进入赞助群获取官方编译版未签名 IPA 及同版本主仓库源码归档；海外用户可通过上方 USDT (BEP20) 地址转账并私聊 `@ipadn_bot` 提交凭证核验发货。
-- **官方 Telegram 公告频道**：👉 [**https://t.me/ipadn_official**](https://t.me/ipadn_official)（纯公告频道，仅发布版本更新公告；安装包下载与交流讨论均在赞助群内进行）。
-- **GitHub Issues 只读归档**：历史 Issues（#1–#106）保留为只读检索归档，不再受理新提交；自行编译 `v2.3.5` 归档版本请见 [BUILDING.md](iPadn-iOS/BUILDING.md)。
 
 ## 致谢
 
