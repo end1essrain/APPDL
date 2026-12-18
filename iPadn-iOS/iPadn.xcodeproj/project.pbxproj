@@ -1129,6 +1129,16 @@
 			isa = PBXBuildFile;
 			fileRef = 0DCDD6B6150838BA6D7A2C9C;
 		};
+			C0DE00000000000000000001 = {
+				isa = PBXFileReference;
+				lastKnownFileType = text;
+				path = "Resources/Zsign-MIT.txt";
+				sourceTree = "<group>";
+			};
+			C0DE00000000000000000002 = {
+				isa = PBXBuildFile;
+				fileRef = C0DE00000000000000000001;
+			};
 		B48068D2D8523DD400DE9F9C = {
 			isa = PBXFileReference;
 			lastKnownFileType = text;
@@ -1697,8 +1707,8 @@
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/claration/zsign.git";
 			requirement = {
-				kind = branch;
-				branch = package;
+				kind = revision;
+				revision = c4ba9da4283031c07efa03bce42c4b8602d22e73;
 			};
 		};
 		B0B0B0B0B0B0B0B0B0B0B002 = {
@@ -1826,6 +1836,7 @@
 				03D6FDAD4474AB42F9FEA974,
 				0DCDD6B6150838BA6D7A2C9C,
 				B48068D2D8523DD400DE9F9C,
+				C0DE00000000000000000001,
 				393950C9B69B23E630913278,
 				B16C09C8BC30D4CC7B42836D,
 				07498F436E837AD5A8268353,
@@ -2039,6 +2050,7 @@
 				C264D09531E6FF7826C42F20,
 				205361543E379B7DFD2D6733,
 				4850C12D6B2731E5117A603F,
+				C0DE00000000000000000002,
 				85310CBF180B460ABE6CA437,
 				5D0F67C75A14F5F9E05AFB4A,
 				C803CD311DF260E5BC8296F3,
