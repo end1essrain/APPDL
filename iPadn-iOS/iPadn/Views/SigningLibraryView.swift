@@ -13,6 +13,9 @@ struct SigningLibraryView: View {
     var mode: SigningLibraryMode = .unsigned
     var onSelectIPA: (URL) -> Void
     @AppStorage("signing.selectedIPAPath") private var selectedIPAPath = ""
+    @AppStorage("signing.customBundleID") private var customBundleID = ""
+    @AppStorage("signing.customAppName") private var customAppName = ""
+    @AppStorage("signing.customVersion") private var customVersion = ""
     @State private var showingSigning = false
     @State private var files: [URL] = []
     @State private var importing = false
@@ -98,6 +101,9 @@ struct SigningLibraryView: View {
 
     private func selectAndSign(_ url: URL) {
         selectedIPAPath = url.path
+        customBundleID = ""
+        customAppName = ""
+        customVersion = ""
         onSelectIPA(url)
         showingSigning = true
     }
