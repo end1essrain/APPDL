@@ -476,8 +476,7 @@ struct RootView: View {
             if let message { store.infoMessage = message; packages.message = nil }
         }
         .compatibleOnChange(of: store.settings.proMode) { _ in
-            // 专业模式 toggled: keep the current page identity without animating
-            // UITabBarController child insertion, and fall back to 下载 when 应用包 disappears.
+            // The five bottom tabs stay fixed; Pro Mode only gates advanced package actions.
             tabs.reconcile(with: tabOrder)
             if !store.settings.proMode {
                 packages.replacement = nil
