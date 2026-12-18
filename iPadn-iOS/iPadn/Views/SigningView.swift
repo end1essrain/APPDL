@@ -286,11 +286,15 @@ struct SigningView: View {
         pendingProfileURL = nil
     }
 
-    private func handleIPASelection(_ result: Result<URL, Error>) {
+    private func handleIPASelection(_ result: Result<[URL], Error>) {
         switch result {
         case .failure(let error):
             errorMessage = error.localizedDescription
-        case .success(let url):
+        case .success(let urls):
+            guard let url = urls.first else {
+                errorMessage = "未选择 IPA 文件。"
+                return
+            }
             do {
                 let app = try PackageService.inspect(url)
                 selectedIPAURL = url
