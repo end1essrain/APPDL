@@ -587,6 +587,7 @@ struct SigningView: View {
         let effectiveBundleID = bundleID.isEmpty ? (featherDefaults.appIdentifier ?? "") : bundleID
         let effectiveAppName = appName.isEmpty ? (featherDefaults.appName ?? "") : appName
         let effectiveVersion = version.isEmpty ? (featherDefaults.appVersion ?? "") : version
+        let effectiveInjectIntoExtensions = shouldInjectIntoExtensions || featherDefaults.injectIntoExtensions
         let featherAppearance: SigningAppearance = switch featherDefaults.appAppearance {
         case .default: .system
         case .light: .light
@@ -617,7 +618,7 @@ struct SigningView: View {
                         customVersion: effectiveVersion,
                         options: signingOptions,
                         injectionURLs: dylibsToInject,
-                        injectIntoExtensions: shouldInjectIntoExtensions || featherDefaults.injectIntoExtensions
+                        injectIntoExtensions: effectiveInjectIntoExtensions
                     )
                 }.value
                 signedIPAURL = output
