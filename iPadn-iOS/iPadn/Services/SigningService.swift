@@ -195,8 +195,8 @@ enum SigningService {
                 at: work, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles]
             ) else { throw SigningServiceError.outputFailed }
             for case let fileURL as URL in enumerator {
-                let values = try fileURL.resourceValues(forKeys: [.isRegularFileKey])
-                guard values.isRegularFile == true else { continue }
+                let values = try fileURL.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .isDirectoryKey])
+                guard values.isRegularFile == true || values.isSymbolicLink == true || values.isDirectory == true else { continue }
                 let relativePath = String(fileURL.path.dropFirst(work.path.count + 1))
                 try output.addEntry(with: relativePath, fileURL: fileURL, compressionMethod: .deflate)
             }
