@@ -129,7 +129,7 @@ enum SigningService {
         try? saveCertificates(loadCertificates().filter { $0.id != certificate.id })
     }
 
-    static func signIPA(at sourceURL: URL, with certificate: SigningCertificate, password: String) throws -> URL {
+    static func signIPA(at sourceURL: URL, with certificate: SigningCertificate, password: String, customIdentifier: String = "", customName: String = "", customVersion: String = "") throws -> URL {
         guard !certificate.isExpired else { throw SigningServiceError.expiredCertificate }
         let sourceAccess = sourceURL.startAccessingSecurityScopedResource()
         defer { if sourceAccess { sourceURL.stopAccessingSecurityScopedResource() } }
@@ -200,7 +200,10 @@ enum SigningService {
             appPath: appURL.path,
             provisionPath: profileURL.path,
             p12Path: p12URL.path,
-            p12Password: password
+            p12Password: password,
+            customIdentifier: customIdentifier,
+            customName: customName,
+            customVersion: customVersion
         )
         guard signed else { throw SigningServiceError.signingFailed }
 
