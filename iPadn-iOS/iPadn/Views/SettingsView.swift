@@ -65,6 +65,10 @@ struct SettingsView: View {
                     Label("账号管理", systemImage: "person.crop.circle")
                 }
                 .accessibilityIdentifier("settings.account-management")
+                NavigationLink(value: AccountRoute.purchased) {
+                    Label("已购", systemImage: "bag")
+                }
+                .accessibilityIdentifier("settings.purchased")
                 pageLink(.downloads, "arrow.down.circle", "settings.page.downloads")
                 pageLink(.follow, "bell", "settings.page.follow")
                 pageLink(.appearance, "paintbrush", "settings.page.appearance")
