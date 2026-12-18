@@ -246,7 +246,7 @@ enum SigningService {
         guard status == errSecSuccess,
               let identities = importedItems as? [[String: Any]],
               let identityItem = identities.first,
-              let identity = identityItem[kSecImportItemIdentity as String] as? SecIdentity else {
+              let identity = identityItem[kSecImportItemIdentity as String] as! SecIdentity? else {
             throw SigningServiceError.invalidPassword
         }
 
