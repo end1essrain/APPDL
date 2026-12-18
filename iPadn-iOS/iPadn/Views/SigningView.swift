@@ -1512,7 +1512,7 @@ private struct SigningFrameworksAndPluginsView: View {
     }
 
     private func loadComponents() {
-        guard let ipaURL, let archive = Archive(url: ipaURL, accessMode: .read) else { return }
+        guard let ipaURL, let archive = try? Archive(url: ipaURL, accessMode: .read) else { return }
         var found = Set<String>()
         for entry in archive {
             let parts = entry.path.split(separator: "/").map(String.init)
@@ -1549,7 +1549,7 @@ private struct SigningEntitlementsPlaceholderView: View {
         .navigationBarTitleDisplayMode(.inline)
         .fileImporter(
             isPresented: $importing,
-            allowedContentTypes: [.xml, .propertyList, .data],
+            allowedContentTypes: [UTType(filenameExtension: "entitlements") ?? .data, UTType(filenameExtension: "plist") ?? .data, .xml],
             allowsMultipleSelection: false
         ) { result in
             guard case .success(let urls) = result, let source = urls.first else { return }
