@@ -3007,7 +3007,7 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(store.accountNav.path.count, 2)
         store.settings.proMode = false
         XCTAssertEqual(store.tabs.id, .accounts)
-        XCTAssertEqual(store.tabs.selection, 3)
+        XCTAssertEqual(store.tabs.selection, 4)
         XCTAssertEqual(store.accountNav.routes, [.settings(.root)])
         XCTAssertEqual(store.accountNav.path.count, 1)
 
