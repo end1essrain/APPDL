@@ -590,7 +590,7 @@ struct RootView: View {
         case .search: SearchView()
         case .downloads: DownloadsView()
         case .packages: PackagesView()
-        case .signing: SigningView()
+        case .signing: SigningHomeView()
         case .purchased: PurchasedView()
         case .accounts: AccountsView()
         }
