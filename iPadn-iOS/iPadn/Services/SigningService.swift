@@ -10,6 +10,7 @@ struct SigningCertificate: Codable, Identifiable, Sendable {
     let profileUUID: String
     let expirationDate: Date
     var profileApplicationIdentifier: String? = nil
+    var applicationIdentifierPrefix: String? = nil
     var entitlementKeys: [String]? = nil
     var deviceCount: Int? = nil
     var isAllDevices: Bool? = nil
@@ -151,6 +152,7 @@ enum SigningService {
                 profileUUID: uuid,
                 expirationDate: expiration,
                 profileApplicationIdentifier: applicationIdentifier,
+                applicationIdentifierPrefix: prefixes.first,
                 entitlementKeys: entitlements.keys.sorted(),
                 deviceCount: (profile["ProvisionedDevices"] as? [String])?.count ?? 0,
                 isAllDevices: profile["ProvisionsAllDevices"] as? Bool ?? false,
@@ -189,9 +191,10 @@ enum SigningService {
 
     static func profileAllowsBundleIdentifier(_ bundleIdentifier: String, for certificate: SigningCertificate) -> Bool {
         guard let pattern = certificate.profileApplicationIdentifier else { return true }
-        let candidate = certificate.teamIdentifier + "." + bundleIdentifier
-        guard pattern.hasPrefix(certificate.teamIdentifier + ".") else { return false }
-        let allowed = String(pattern.dropFirst(certificate.teamIdentifier.count + 1))
+        let prefix = certificate.applicationIdentifierPrefix ?? certificate.teamIdentifier
+        let candidate = prefix + "." + bundleIdentifier
+        guard pattern.hasPrefix(prefix + ".") else { return false }
+        let allowed = String(pattern.dropFirst(prefix.count + 1))
         if allowed == "*" { return true }
         if allowed.hasSuffix("*") {
             return bundleIdentifier.hasPrefix(String(allowed.dropLast()))
