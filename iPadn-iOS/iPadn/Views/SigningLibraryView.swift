@@ -28,8 +28,16 @@ struct SigningLibraryView: View {
                     Button {
                         importing = true
                     } label: {
-                        Label("导入 IPA", systemImage: "plus.circle")
+                        HStack {
+                            Spacer(minLength: 0)
+                            Label("导入 IPA", systemImage: "plus.circle")
+                            Spacer(minLength: 0)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .listRowBackground(Color.clear)
                 }
             }
 
@@ -53,6 +61,14 @@ struct SigningLibraryView: View {
                         SigningLibraryRow(url: url, mode: mode) { selectedURL in
                             selectAndSign(selectedURL)
                         }
+                        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                            Button(role: .destructive) {
+                                try? FileManager.default.removeItem(at: url)
+                                reload()
+                            } label: {
+                                Label("删除", systemImage: "trash")
+                            }
+                        }
                         .contextMenu {
                             ShareLink(item: url) {
                                 Label("导出 / 分享", systemImage: "square.and.arrow.up")
@@ -66,7 +82,7 @@ struct SigningLibraryView: View {
                 }
             }
         }
-        .navigationTitle(mode.title)
+        .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(isPresented: $showingSigning) {
             SigningView(workspace: .signing)
@@ -248,6 +264,7 @@ private struct SigningLibraryRow: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.small)
+                .padding(.trailing, 8)
                 .accessibilityIdentifier("signing.library.sign.\(url.lastPathComponent)")
             }
         }
