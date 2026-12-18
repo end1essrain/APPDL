@@ -47,36 +47,8 @@ struct SigningLibraryView: View {
                     .listRowBackground(Color.clear)
                 } else {
                     ForEach(files, id: \.absoluteString) { url in
-                        HStack(spacing: 12) {
-                            NavigationLink {
-                                SigningLibraryDetailView(url: url, onSelectIPA: onSelectIPA)
-                            } label: {
-                                HStack(spacing: 12) {
-                                    Image(systemName: mode == .signed ? "checkmark.seal.fill" : "app.dashed")
-                                        .font(.title2)
-                                        .foregroundStyle(.secondary)
-                                        .frame(width: 42, height: 42)
-                                        .background(.quaternary, in: RoundedRectangle(cornerRadius: 9))
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(url.deletingPathExtension().lastPathComponent)
-                                            .font(.headline)
-                                            .lineLimit(1)
-                                        Text(mode == .signed ? "已签名应用" : "待签名 IPA")
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                }
-                            }
-                            if mode == .unsigned {
-                                Button("签名", systemImage: "signature") {
-                                    selectedIPAPath = url.path
-                                    onSelectIPA(url)
-                                    showingSigning = true
-                                }
-                                .buttonStyle(.borderedProminent)
-                                .controlSize(.small)
-                                .accessibilityIdentifier("signing.library.sign.\(url.lastPathComponent)")
-                            }
+                        SigningLibraryRow(url: url, mode: mode) { selectedURL in
+                            selectAndSign(selectedURL)
                         }
                         .contextMenu {
                             ShareLink(item: url) {
@@ -122,6 +94,12 @@ struct SigningLibraryView: View {
         } message: {
             Text(errorMessage ?? "")
         }
+    }
+
+    private func selectAndSign(_ url: URL) {
+        selectedIPAPath = url.path
+        onSelectIPA(url)
+        showingSigning = true
     }
 
     private func importIPA(_ source: URL) throws -> URL {
@@ -224,6 +202,51 @@ struct SigningLibraryDetailView: View {
             Button("好", role: .cancel) { errorMessage = nil }
         } message: {
             Text(errorMessage ?? "")
+        }
+    }
+}
+
+// Feather LibraryCellView interaction pattern, adapted to iPadn's IPA model.
+// Copyright (C) Feather contributors. Used with authorization; see Feather source:
+// https://github.com/claration/Feather
+private struct SigningLibraryRow: View {
+    let url: URL
+    let mode: SigningLibraryMode
+    let onSign: (URL) -> Void
+    @State private var app: StoreApp?
+
+    var body: some View {
+        HStack(spacing: 14) {
+            NavigationLink {
+                SigningLibraryDetailView(url: url, onSelectIPA: onSign)
+            } label: {
+                HStack(spacing: 14) {
+                    AppIcon(url: app?.iconURL, size: 56)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(app?.name ?? url.deletingPathExtension().lastPathComponent)
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                        Text([app?.version, app?.bundleID].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " • ").isEmpty
+                             ? (mode == .signed ? "已签名 IPA" : "待签名 IPA")
+                             : [app?.version, app?.bundleID].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " • "))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+            }
+            if mode == .unsigned {
+                Button("签名", systemImage: "signature") {
+                    onSign(url)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+                .accessibilityIdentifier("signing.library.sign.\(url.lastPathComponent)")
+            }
+        }
+        .task {
+            if app == nil { app = try? PackageService.inspect(url) }
         }
     }
 }
