@@ -1002,24 +1002,55 @@ extension FeatherLocalizedDescribable where Self: RawRepresentable, RawValue == 
 // GPL-3.0 licensing grant. Original: https://github.com/claration/Feather.
 struct FeatherSigningOptionsView: View {
     @StateObject private var manager = FeatherSigningOptionsManager.shared
+    @State private var importingDylibs = false
+    @State private var showingRandomString = false
+    @State private var randomStringDraft = ""
+
+    private func optionalText(_ keyPath: WritableKeyPath<FeatherSigningOptions, String?>) -> Binding<String> {
+        Binding(
+            get: { manager.options[keyPath: keyPath] ?? "" },
+            set: { manager.options[keyPath: keyPath] = $0.isEmpty ? nil : $0 }
+        )
+    }
 
     var body: some View {
         Form {
-            Section("应用默认信息") {
-                TextField("默认应用名称", text: Binding(
-                    get: { manager.options.appName ?? "" },
-                    set: { manager.options.appName = $0.isEmpty ? nil : $0 }
-                ))
-                TextField("默认 Bundle ID", text: Binding(
-                    get: { manager.options.appIdentifier ?? "" },
-                    set: { manager.options.appIdentifier = $0.isEmpty ? nil : $0 }
-                ))
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                TextField("默认版本号", text: Binding(
-                    get: { manager.options.appVersion ?? "" },
-                    set: { manager.options.appVersion = $0.isEmpty ? nil : $0 }
-                ))
+            Section("应用信息") {
+                TextField("应用名称", text: optionalText(\.appName))
+                TextField("标识符", text: optionalText(\.appIdentifier))
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                TextField("版本号", text: optionalText(\.appVersion))
+            }
+
+            Section {
+                Toggle("PPQ 保护", isOn: $manager.options.ppqProtection)
+                Toggle("动态保护", isOn: $manager.options.dynamicProtection)
+                HStack {
+                    Text("随机标识后缀")
+                    Spacer()
+                    Text(manager.options.ppqString)
+                        .foregroundStyle(.secondary)
+                    Button("修改") {
+                        randomStringDraft = manager.options.ppqString
+                        showingRandomString = true
+                    }
+                    .font(.subheadline)
+                }
+                NavigationLink {
+                    FeatherReplacementRulesView(title: "标识符替换规则", values: $manager.options.identifiers)
+                } label: {
+                    Label("标识符替换规则", systemImage: "person.text.rectangle")
+                }
+                NavigationLink {
+                    FeatherReplacementRulesView(title: "应用名称替换规则", values: $manager.options.displayNames)
+                } label: {
+                    Label("应用名称替换规则", systemImage: "character.cursor.ibeam")
+                }
+            } header: {
+                Text("保护与自动替换")
+            } footer: {
+                Text("替换规则会在签名时按原应用标识符或名称匹配。保护选项涉及签名标识符修改，请确认描述文件允许对应的 App ID。")
             }
 
             Section("通用") {
@@ -1033,23 +1064,203 @@ struct FeatherSigningOptionsView: View {
                         Text($0.localizedDescription).tag($0)
                     }
                 }
+                Picker("签名类型", selection: $manager.options.signingOption) {
+                    ForEach(FeatherSigningOptions.SigningOption.allCases, id: \.self) {
+                        Text($0.localizedDescription).tag($0)
+                    }
+                }
+            }
+
+            Section("注入设置") {
+                Picker("注入路径", selection: $manager.options.injectPath) {
+                    ForEach(FeatherSigningOptions.InjectPath.allCases, id: \.self) {
+                        Text($0.rawValue).tag($0)
+                    }
+                }
+                Picker("注入目录", selection: $manager.options.injectFolder) {
+                    ForEach(FeatherSigningOptions.InjectFolder.allCases, id: \.self) {
+                        Text($0.rawValue).tag($0)
+                    }
+                }
+                Toggle("同时注入 App 扩展", isOn: $manager.options.injectIntoExtensions)
+                if manager.options.injectionFiles.isEmpty {
+                    Text("尚未添加插件文件").font(.footnote).foregroundStyle(.secondary)
+                } else {
+                    ForEach(manager.options.injectionFiles, id: \.absoluteString) { url in
+                        HStack {
+                            Image(systemName: "puzzlepiece.extension")
+                                .foregroundStyle(.secondary)
+                            Text(url.lastPathComponent).lineLimit(1)
+                            Spacer()
+                            Button(role: .destructive) {
+                                SigningService.removeInjection(url)
+                                manager.options.injectionFiles.removeAll { $0 == url }
+                            } label: {
+                                Image(systemName: "trash")
+                            }
+                            .buttonStyle(.borderless)
+                        }
+                    }
+                }
+                Button {
+                    importingDylibs = true
+                } label: {
+                    Label("添加 Dylib", systemImage: "plus")
+                }
             }
 
             Section("应用功能") {
-                Toggle("文件共享 / 文档浏览", isOn: $manager.options.fileSharing)
+                Toggle("文件共享", isOn: $manager.options.fileSharing)
                 Toggle("iTunes 文件共享", isOn: $manager.options.itunesFileSharing)
-                Toggle("启用 ProMotion", isOn: $manager.options.proMotion)
-                Toggle("启用游戏模式", isOn: $manager.options.gameMode)
-                Toggle("iPad 强制全屏", isOn: $manager.options.ipadFullscreen)
+                Toggle("ProMotion", isOn: $manager.options.proMotion)
+                Toggle("游戏模式", isOn: $manager.options.gameMode)
+                Toggle("iPad 全屏", isOn: $manager.options.ipadFullscreen)
+            }
+
+            Section("移除与修改") {
                 Toggle("移除 URL Scheme", isOn: $manager.options.removeURLScheme)
-                Toggle("同时注入 App 扩展", isOn: $manager.options.injectIntoExtensions)
+                Toggle("移除内嵌描述文件", isOn: $manager.options.removeProvisioning)
+                Toggle("自定义名称同步修改本地化文件", isOn: $manager.options.changeLanguageFilesForCustomDisplayName)
+                NavigationLink {
+                    FeatherRemovalRulesView(paths: $manager.options.removeFiles)
+                } label: {
+                    Label("框架与插件移除规则", systemImage: "folder.badge.minus")
+                }
+            }
+
+            Section("授权") {
+                Toggle("合并授权 Entitlements", isOn: $manager.options.mergeEntitlements)
+                if let url = manager.options.appEntitlementsFile {
+                    Text(url.lastPathComponent).font(.footnote).foregroundStyle(.secondary)
+                } else {
+                    Text("尚未选择自定义授权文件").font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+
+            Section("签名后操作") {
+                Toggle("签名后安装", isOn: $manager.options.post_installAppAfterSigned)
+                Toggle("签名后删除原始应用", isOn: $manager.options.post_deleteAppAfterSigned)
+            }
+
+            Section("实验功能") {
+                Toggle("替换 Substrate 为 ElleKit", isOn: $manager.options.experiment_replaceSubstrateWithEllekit)
+                Toggle("启用 Liquid Glass", isOn: $manager.options.experiment_supportLiquidGlass)
+                    .disabled(manager.options.experiment_disableLiquidGlass)
+                Toggle("停用 Liquid Glass", isOn: $manager.options.experiment_disableLiquidGlass)
+                    .disabled(manager.options.experiment_supportLiquidGlass)
             }
         }
         .navigationTitle("签名默认配置")
         .navigationBarTitleDisplayMode(.inline)
+        .fileImporter(
+            isPresented: $importingDylibs,
+            allowedContentTypes: [UTType(filenameExtension: "dylib") ?? .data],
+            allowsMultipleSelection: true
+        ) { result in
+            switch result {
+            case .failure:
+                break
+            case .success(let urls):
+                for url in urls {
+                    if let stored = try? SigningService.importDylib(from: url),
+                       !manager.options.injectionFiles.contains(stored) {
+                        manager.options.injectionFiles.append(stored)
+                    }
+                }
+            }
+        }
+        .alert("随机标识后缀", isPresented: $showingRandomString) {
+            TextField("后缀", text: $randomStringDraft)
+            Button("取消", role: .cancel) {}
+            Button("保存") {
+                let value = randomStringDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !value.isEmpty { manager.options.ppqString = value }
+            }
+        }
     }
 }
 
+private struct FeatherReplacementRulesView: View {
+    let title: String
+    @Binding var values: [String: String]
+    @State private var newSource = ""
+    @State private var newValue = ""
+    @State private var showingAdd = false
+
+    var body: some View {
+        Form {
+            if values.isEmpty {
+                Text("暂无替换规则").foregroundStyle(.secondary)
+            } else {
+                ForEach(values.keys.sorted(), id: \.self) { key in
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(key).font(.caption).foregroundStyle(.secondary)
+                        TextField("替换为", text: Binding(
+                            get: { values[key] ?? "" },
+                            set: { values[key] = $0 }
+                        ))
+                    }
+                }
+                .onDelete { offsets in
+                    let keys = values.keys.sorted()
+                    for index in offsets where keys.indices.contains(index) {
+                        values.removeValue(forKey: keys[index])
+                    }
+                }
+            }
+            Button {
+                showingAdd = true
+            } label: {
+                Label("添加规则", systemImage: "plus")
+            }
+        }
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+        .alert("添加替换规则", isPresented: $showingAdd) {
+            TextField("原名称 / 原标识符", text: $newSource)
+            TextField("替换为", text: $newValue)
+            Button("取消", role: .cancel) {}
+            Button("添加") {
+                let source = newSource.trimmingCharacters(in: .whitespacesAndNewlines)
+                let value = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !source.isEmpty && !value.isEmpty { values[source] = value }
+                newSource = ""
+                newValue = ""
+            }
+        }
+    }
+}
+
+private struct FeatherRemovalRulesView: View {
+    @Binding var paths: [String]
+    @State private var newPath = ""
+    @State private var showingAdd = false
+
+    var body: some View {
+        Form {
+            ForEach(paths, id: \.self) { path in
+                Text(path)
+            }
+            .onDelete { paths.remove(atOffsets: $0) }
+            Button {
+                showingAdd = true
+            } label: {
+                Label("添加移除路径", systemImage: "plus")
+            }
+        }
+        .navigationTitle("框架与插件移除规则")
+        .navigationBarTitleDisplayMode(.inline)
+        .alert("添加路径", isPresented: $showingAdd) {
+            TextField("例如 Frameworks/Example.framework", text: $newPath)
+            Button("取消", role: .cancel) {}
+            Button("添加") {
+                let value = newPath.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !value.isEmpty && !paths.contains(value) { paths.append(value) }
+                newPath = ""
+            }
+        }
+    }
+}
 
 // Feather Settings entry points adapted to iPadn's native services.
 // Copyright (C) Feather contributors. See https://github.com/claration/Feather.
