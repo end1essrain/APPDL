@@ -2,6 +2,7 @@ import Foundation
 import Security
 import ZIPFoundation
 import Zsign
+import UIKit
 
 struct SigningCertificate: Codable, Identifiable, Sendable {
     let id: String
@@ -49,6 +50,8 @@ struct SigningOptions: Sendable {
     var removeSupportedDevices = false
     var appearance: SigningAppearance = .system
     var minimumOSVersion: String? = nil
+    var removeProvisioning = false
+    var removeFiles: [String] = []
 }
 
 enum SigningServiceError: LocalizedError {
@@ -356,7 +359,7 @@ enum SigningService {
         try? saveCertificates(loadCertificates().filter { $0.id != certificate.id })
     }
 
-    static func signIPA(at sourceURL: URL, with certificate: SigningCertificate, password: String, customIdentifier: String = "", customName: String = "", customVersion: String = "", options: SigningOptions = SigningOptions(), injectionURLs: [URL] = [], injectIntoExtensions: Bool = false) throws -> URL {
+    static func signIPA(at sourceURL: URL, with certificate: SigningCertificate, password: String, customIdentifier: String = "", customName: String = "", customVersion: String = "", options: SigningOptions = SigningOptions(), injectionURLs: [URL] = [], injectIntoExtensions: Bool = false, appIconData: Data? = nil, removeFiles: [String] = []) throws -> URL {
         guard !certificate.isExpired else { throw SigningServiceError.expiredCertificate }
         let normalizedIdentifier = customIdentifier.trimmingCharacters(in: .whitespacesAndNewlines)
         if !normalizedIdentifier.isEmpty,
@@ -428,6 +431,10 @@ enum SigningService {
         ))?.filter { $0.pathExtension == "app" } ?? []
         guard let appURL = applications.first else { throw SigningServiceError.invalidIPA }
         try applyOptions(options, to: appURL)
+        try removeComponents(removeFiles, from: appURL)
+        if let appIconData {
+            try applyAppIcon(appIconData, to: appURL)
+        }
         try injectDylibs(injectionURLs, into: appURL, includeExtensions: injectIntoExtensions)
 
         var completionSucceeded: Bool?
@@ -462,11 +469,61 @@ enum SigningService {
                 let values = try fileURL.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .isDirectoryKey])
                 guard values.isRegularFile == true || values.isSymbolicLink == true || values.isDirectory == true else { continue }
                 let relativePath = String(fileURL.path.dropFirst(work.path.count + 1))
+                if options.removeProvisioning && relativePath.hasSuffix("/embedded.mobileprovision") {
+                    continue
+                }
                 try output.addEntry(with: relativePath, fileURL: fileURL, compressionMethod: .deflate)
             }
             return outputURL
         } catch {
             try? FileManager.default.removeItem(at: outputURL)
+            throw SigningServiceError.outputFailed
+        }
+    }
+
+    private static func removeComponents(_ paths: [String], from appURL: URL) throws {
+        let root = appURL.standardizedFileURL
+        for path in paths {
+            guard !path.isEmpty, !path.hasPrefix("/"), !path.contains("\\\\"),
+                  !path.split(separator: "/").contains("..") else {
+                throw SigningServiceError.unsafeArchive
+            }
+            let target = root.appendingPathComponent(path).standardizedFileURL
+            guard target.path.hasPrefix(root.path + "/") else {
+                throw SigningServiceError.unsafeArchive
+            }
+            if FileManager.default.fileExists(atPath: target.path) {
+                try FileManager.default.removeItem(at: target)
+            }
+        }
+    }
+
+    private static func applyAppIcon(_ data: Data, to appURL: URL) throws {
+        guard let image = UIImage(data: data),
+              let pngData = image.pngData() else {
+            throw SigningServiceError.invalidIPA
+        }
+        let infoURL = appURL.appendingPathComponent("Info.plist")
+        guard let info = NSMutableDictionary(contentsOf: infoURL) else {
+            throw SigningServiceError.invalidIPA
+        }
+        let icons = info["CFBundleIcons"] as? [String: Any]
+        let primary = icons?["CFBundlePrimaryIcon"] as? [String: Any]
+        let iconNames = (primary?["CFBundleIconFiles"] as? [String])
+            ?? (info["CFBundleIconFiles"] as? [String])
+            ?? []
+        var replaced = false
+        for name in iconNames {
+            let candidates = [
+                appURL.appendingPathComponent(name),
+                appURL.appendingPathComponent(name + ".png")
+            ]
+            for candidate in candidates where FileManager.default.fileExists(atPath: candidate.path) {
+                try pngData.write(to: candidate, options: .atomic)
+                replaced = true
+            }
+        }
+        guard replaced else {
             throw SigningServiceError.outputFailed
         }
     }
