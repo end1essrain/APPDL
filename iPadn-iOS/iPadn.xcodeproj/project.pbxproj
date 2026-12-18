@@ -1703,6 +1703,58 @@
 			isa = PBXBuildFile;
 			fileRef = A0A0A0A0A0A0A0A0A0A0A003;
 		};
+
+		130319C06B1B3ABD9EECADE4 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "Views/SigningLibraryView.swift";
+			sourceTree = "<group>";
+		};
+		21CD3A6244DE829D0BE52721 = {
+			isa = PBXBuildFile;
+			fileRef = 130319C06B1B3ABD9EECADE4;
+		};
+		6895D107AC3B9D7DE2C67AE0 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "Views/SigningSourcesView.swift";
+			sourceTree = "<group>";
+		};
+		94A3E4EF590706A93978F3C5 = {
+			isa = PBXBuildFile;
+			fileRef = 6895D107AC3B9D7DE2C67AE0;
+		};
+		658F395B7C7C784EC79B6241 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = SigningSourceTests.swift;
+			sourceTree = "<group>";
+		};
+		2683D83A31B588658539C41D = {
+			isa = PBXBuildFile;
+			fileRef = 658F395B7C7C784EC79B6241;
+		};
+		E32717597D65FE39B50F8D5C = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = SigningCertificateTests.swift;
+			sourceTree = "<group>";
+		};
+		776DC11289ABEC29242B5405 = {
+			isa = PBXBuildFile;
+			fileRef = E32717597D65FE39B50F8D5C;
+		};
+		457AC8024359F83E436F19D6 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = SigningOptionsTests.swift;
+			sourceTree = "<group>";
+		};
+		51F1942BF9DB7806DD83A0BE = {
+			isa = PBXBuildFile;
+			fileRef = 457AC8024359F83E436F19D6;
+		};
+
 		B0B0B0B0B0B0B0B0B0B0B001 = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/claration/zsign.git";
@@ -1865,6 +1917,8 @@
 				C1E36C75A6B6E7BC0D47881C,
 				A0A0A0A0A0A0A0A0A0A0A001,
 				A0A0A0A0A0A0A0A0A0A0A003,
+				130319C06B1B3ABD9EECADE4,
+				6895D107AC3B9D7DE2C67AE0,
 			);
 			path = iPadn;
 			sourceTree = "<group>";
@@ -1897,6 +1951,9 @@
 				31FC0197097DEB265624F791,
 				43B20E5B39E4494D4F6661D0,
 				B0563010449BDC3A2DFEF8A0,
+				658F395B7C7C784EC79B6241,
+				E32717597D65FE39B50F8D5C,
+				457AC8024359F83E436F19D6,
 			);
 			path = iPadnTests;
 			sourceTree = "<group>";
@@ -2132,6 +2189,9 @@
 				9EF5340217398D630611606B,
 				94D74D268EED7E604E63E8E4,
 				6474B699E7D3303EDAF747F3,
+				2683D83A31B588658539C41D,
+				776DC11289ABEC29242B5405,
+				51F1942BF9DB7806DD83A0BE,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
