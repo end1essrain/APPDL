@@ -1,5 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
+import UIKit
+import ZIPFoundation
 
 enum SigningWorkspace: Equatable {
     case dashboard
@@ -46,6 +48,8 @@ struct SigningView: View {
     @State private var certificateNewName = ""
     @State private var injectionURLs = SigningService.loadInjections()
     @State private var importingDylibs = false
+    @State private var appIconData: Data?
+    @State private var importingAppIcon = false
     @AppStorage("signing.options.injectIntoExtensions") private var injectIntoExtensions = false
     @AppStorage("signing.options.fileSharing") private var fileSharing = false
     @AppStorage("signing.options.itunesFileSharing") private var itunesFileSharing = false
@@ -250,42 +254,81 @@ struct SigningView: View {
                     }
                 }
 
-                Section("应用信息") {
-                    TextField("应用名称（留空则使用默认配置）", text: $customAppName)
-                    TextField("Bundle ID（留空则使用默认配置）", text: $customBundleID)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                    TextField("版本号（留空则使用默认配置）", text: $customVersion)
+                Section("图标修改") {
+                    HStack(spacing: 14) {
+                        if let data = appIconData, let image = UIImage(data: data) {
+                            Image(uiImage: image)
+                                .resizable()
+                                .scaledToFill()
+                                .frame(width: 56, height: 56)
+                                .clipShape(RoundedRectangle(cornerRadius: 12))
+                        } else {
+                            AppIcon(url: selectedApp?.iconURL, size: 56)
+                        }
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("应用图标")
+                                .font(.body.weight(.medium))
+                            Text(appIconData == nil ? "使用原应用图标" : "已选择自定义图标")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button("选择") { importingAppIcon = true }
+                    }
                 }
 
-                Section("Tweak / Dylib 注入") {
-                    if injectionURLs.isEmpty {
-                        Text("尚未添加动态库。导入兼容当前设备架构的 .dylib 后，签名时会自动注入。")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    } else {
-                        ForEach(injectionURLs, id: \.absoluteString) { url in
-                            HStack(spacing: 10) {
-                                Image(systemName: "puzzlepiece.extension")
-                                    .foregroundStyle(.secondary)
-                                Text(url.lastPathComponent).lineLimit(1)
-                                Spacer()
-                                Button(role: .destructive) {
-                                    SigningService.removeInjection(url)
-                                    injectionURLs = SigningService.loadInjections()
-                                } label: {
-                                    Image(systemName: "trash")
-                                }
-                                .buttonStyle(.borderless)
-                            }
-                        }
-                    }
-                    Button {
-                        importingDylibs = true
+                Section("应用信息") {
+                    NavigationLink {
+                        SigningPropertyEditorView(
+                            title: "名称",
+                            initialValue: customAppName.isEmpty ? (selectedApp?.name ?? "") : customAppName,
+                            value: $customAppName
+                        )
                     } label: {
-                        Label("导入 Dylib", systemImage: "plus.circle")
+                        LabeledContent("名称", value: customAppName.isEmpty ? (selectedApp?.name ?? "未知") : customAppName)
                     }
-                    .disabled(isSigning)
+                    NavigationLink {
+                        SigningPropertyEditorView(
+                            title: "标识符",
+                            initialValue: customBundleID.isEmpty ? (selectedApp?.bundleID ?? "") : customBundleID,
+                            value: $customBundleID
+                        )
+                    } label: {
+                        LabeledContent("标识符", value: customBundleID.isEmpty ? (selectedApp?.bundleID ?? "未知") : customBundleID)
+                    }
+                    NavigationLink {
+                        SigningPropertyEditorView(
+                            title: "版本号",
+                            initialValue: customVersion.isEmpty ? (selectedApp?.version ?? "") : customVersion,
+                            value: $customVersion
+                        )
+                    } label: {
+                        LabeledContent("版本号", value: customVersion.isEmpty ? (selectedApp?.version ?? "未知") : customVersion)
+                    }
+                }
+
+                Section("自定义") {
+                    NavigationLink {
+                        SigningCustomOptionsView(
+                            ipaURL: selectedIPAURL,
+                            injectionURLs: injectionURLs,
+                            onImportDylibs: { importingDylibs = true },
+                            onRemoveDylib: { url in
+                                SigningService.removeInjection(url)
+                                injectionURLs = SigningService.loadInjections()
+                            }
+                        )
+                    } label: {
+                        Label("自定义", systemImage: "slider.horizontal.3")
+                    }
+                }
+
+                Section("属性") {
+                    NavigationLink {
+                        FeatherSigningOptionsView()
+                    } label: {
+                        Label("属性", systemImage: "gearshape")
+                    }
                 }
 
                 Section {
@@ -429,6 +472,30 @@ struct SigningView: View {
             allowsMultipleSelection: true
         ) { result in
             handleDylibSelection(result)
+        }
+        .fileImporter(
+            isPresented: $importingAppIcon,
+            allowedContentTypes: [.image],
+            allowsMultipleSelection: false
+        ) { result in
+            switch result {
+            case .failure(let error):
+                errorMessage = error.localizedDescription
+            case .success(let urls):
+                guard let url = urls.first else { return }
+                let access = url.startAccessingSecurityScopedResource()
+                defer { if access { url.stopAccessingSecurityScopedResource() } }
+                do {
+                    let data = try Data(contentsOf: url)
+                    guard UIImage(data: data) != nil else {
+                        errorMessage = "无法读取所选图标图片。"
+                        return
+                    }
+                    appIconData = data
+                } catch {
+                    errorMessage = error.localizedDescription
+                }
+            }
         }
         .sheet(isPresented: $showingSignedInstall) {
             if let signedIPAURL, let signedApp {
@@ -645,9 +712,10 @@ struct SigningView: View {
         let bundleID = customBundleID.trimmingCharacters(in: .whitespacesAndNewlines)
         let appName = customAppName.trimmingCharacters(in: .whitespacesAndNewlines)
         let version = customVersion.trimmingCharacters(in: .whitespacesAndNewlines)
-        let dylibsToInject = injectionURLs
-        let shouldInjectIntoExtensions = injectIntoExtensions
         let featherDefaults = FeatherSigningOptionsManager.shared.options
+        let dylibsToInject = Array(Set(injectionURLs + featherDefaults.injectionFiles))
+        let shouldInjectIntoExtensions = injectIntoExtensions
+        let iconDataToApply = appIconData
         let effectiveBundleID = bundleID.isEmpty ? (featherDefaults.appIdentifier ?? "") : bundleID
         let effectiveAppName = appName.isEmpty ? (featherDefaults.appName ?? "") : appName
         let effectiveVersion = version.isEmpty ? (featherDefaults.appVersion ?? "") : version
@@ -682,7 +750,9 @@ struct SigningView: View {
                         customVersion: effectiveVersion,
                         options: signingOptions,
                         injectionURLs: dylibsToInject,
-                        injectIntoExtensions: effectiveInjectIntoExtensions
+                        injectIntoExtensions: effectiveInjectIntoExtensions,
+                        appIconData: iconDataToApply,
+                        removeFiles: featherDefaults.removeFiles
                     )
                 }.value
                 signedIPAURL = output
@@ -1296,5 +1366,200 @@ struct SigningConfigurationHomeView: View {
         }
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+
+// Feather-style per-IPA property editor.
+private struct SigningPropertyEditorView: View {
+    let title: String
+    let initialValue: String
+    @Binding var value: String
+    @Environment(\.dismiss) private var dismiss
+    @State private var draft = ""
+
+    var body: some View {
+        Form {
+            TextField(title, text: $draft)
+                .textInputAutocapitalization(title == "标识符" ? .never : .words)
+                .autocorrectionDisabled(title == "标识符")
+        }
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("保存") {
+                    value = draft
+                    dismiss()
+                }
+            }
+        }
+        .onAppear { draft = value.isEmpty ? initialValue : value }
+    }
+}
+
+private struct SigningCustomOptionsView: View {
+    let ipaURL: URL?
+    let injectionURLs: [URL]
+    let onImportDylibs: () -> Void
+    let onRemoveDylib: (URL) -> Void
+
+    var body: some View {
+        List {
+            Section("当前 Dylib") {
+                NavigationLink {
+                    SigningInjectedDylibsView(
+                        title: "当前 Dylib",
+                        files: injectionURLs,
+                        onImport: onImportDylibs,
+                        onRemove: onRemoveDylib
+                    )
+                } label: {
+                    Label("当前 Dylib", systemImage: "curlybraces")
+                }
+            }
+            Section("应用组件") {
+                NavigationLink {
+                    SigningFrameworksAndPluginsView(ipaURL: ipaURL)
+                } label: {
+                    Label("框架与插件", systemImage: "puzzlepiece.extension")
+                }
+                NavigationLink {
+                    SigningEntitlementsPlaceholderView()
+                } label: {
+                    Label("授权", systemImage: "checkmark.seal")
+                }
+            }
+            Section("插件") {
+                NavigationLink {
+                    SigningInjectedDylibsView(
+                        title: "插件",
+                        files: injectionURLs,
+                        onImport: onImportDylibs,
+                        onRemove: onRemoveDylib
+                    )
+                } label: {
+                    Label("插件", systemImage: "shippingbox")
+                }
+            }
+        }
+        .navigationTitle("自定义")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct SigningInjectedDylibsView: View {
+    let title: String
+    let files: [URL]
+    let onImport: () -> Void
+    let onRemove: (URL) -> Void
+
+    var body: some View {
+        List {
+            if files.isEmpty {
+                Text("暂无已导入的动态库").foregroundStyle(.secondary)
+            } else {
+                ForEach(files, id: \.absoluteString) { url in
+                    Text(url.lastPathComponent)
+                        .swipeActions(edge: .trailing) {
+                            Button(role: .destructive) { onRemove(url) } label: {
+                                Label("删除", systemImage: "trash")
+                            }
+                        }
+                }
+            }
+            Button(action: onImport) {
+                Label("导入 Dylib", systemImage: "plus")
+            }
+        }
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct SigningFrameworksAndPluginsView: View {
+    let ipaURL: URL?
+    @State private var paths: [String] = []
+    @StateObject private var manager = FeatherSigningOptionsManager.shared
+
+    var body: some View {
+        List {
+            if paths.isEmpty {
+                Text("未发现框架或插件，或尚未选择 IPA。")
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(paths, id: \.self) { path in
+                    Toggle(path, isOn: Binding(
+                        get: { manager.options.removeFiles.contains(path) },
+                        set: { enabled in
+                            if enabled {
+                                if !manager.options.removeFiles.contains(path) {
+                                    manager.options.removeFiles.append(path)
+                                }
+                            } else {
+                                manager.options.removeFiles.removeAll { $0 == path }
+                            }
+                        }
+                    ))
+                }
+            }
+        }
+        .navigationTitle("框架与插件")
+        .navigationBarTitleDisplayMode(.inline)
+        .task { loadComponents() }
+    }
+
+    private func loadComponents() {
+        guard let ipaURL, let archive = Archive(url: ipaURL, accessMode: .read) else { return }
+        var found = Set<String>()
+        for entry in archive {
+            let parts = entry.path.split(separator: "/").map(String.init)
+            guard let appIndex = parts.firstIndex(where: { $0.hasSuffix(".app") }) else { continue }
+            let relative = Array(parts.dropFirst(appIndex + 1))
+            guard relative.count >= 2 else { continue }
+            if relative[0] == "Frameworks" || relative[0] == "PlugIns" {
+                let component = relative[0] + "/" + relative[1]
+                found.insert(component)
+            }
+        }
+        paths = found.sorted()
+    }
+}
+
+private struct SigningEntitlementsPlaceholderView: View {
+    @StateObject private var manager = FeatherSigningOptionsManager.shared
+    @State private var importing = false
+
+    var body: some View {
+        Form {
+            if let url = manager.options.appEntitlementsFile {
+                LabeledContent("当前授权文件", value: url.lastPathComponent)
+            } else {
+                Text("尚未选择自定义授权文件").foregroundStyle(.secondary)
+            }
+            Button {
+                importing = true
+            } label: {
+                Label("选择授权文件", systemImage: "folder")
+            }
+        }
+        .navigationTitle("授权")
+        .navigationBarTitleDisplayMode(.inline)
+        .fileImporter(
+            isPresented: $importing,
+            allowedContentTypes: [.xml, .propertyList, .data],
+            allowsMultipleSelection: false
+        ) { result in
+            guard case .success(let urls) = result, let source = urls.first else { return }
+            let access = source.startAccessingSecurityScopedResource()
+            defer { if access { source.stopAccessingSecurityScopedResource() } }
+            let destinationDirectory = SigningService.rootDirectory.appendingPathComponent("Entitlements", isDirectory: true)
+            try? FileManager.default.createDirectory(at: destinationDirectory, withIntermediateDirectories: true)
+            let destination = destinationDirectory.appendingPathComponent(source.lastPathComponent)
+            try? FileManager.default.removeItem(at: destination)
+            if (try? FileManager.default.copyItem(at: source, to: destination)) != nil {
+                manager.options.appEntitlementsFile = destination
+            }
+        }
     }
 }
