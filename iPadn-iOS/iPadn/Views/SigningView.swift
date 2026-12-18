@@ -441,7 +441,7 @@ struct SigningView: View {
     private func selectIPAForSigning(_ url: URL) {
         do {
             let app = try PackageService.inspect(url)
-            selectedIPAURL = url
+            selectedIPAPath = url.path
             selectedApp = app
             customBundleID = app.bundleID
             customAppName = app.name
@@ -536,7 +536,7 @@ struct SigningView: View {
             }
             do {
                 let app = try PackageService.inspect(url)
-                selectedIPAURL = url
+                selectedIPAPath = url.path
                 selectedApp = app
                 customBundleID = app.bundleID
                 customAppName = app.name
