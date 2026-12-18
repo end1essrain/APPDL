@@ -36,6 +36,11 @@ enum RevealAnimationKind: String, CaseIterable, Sendable {
     case tabSigning = "tab_signing"
     case tabPurchased = "tab_purchased"
     case tabAccount = "tab_account"
+    /// Kinds backed by JSON vector assets. Signing intentionally uses its native SF Symbol.
+    static let assetCases: [RevealAnimationKind] = [
+        .trash, .share, .tabSearch, .tabDownloads, .tabPackages, .tabPurchased, .tabAccount
+    ]
+
     init?(symbol: String) {
         if symbol.hasPrefix("trash") { self = .trash }
         else if symbol == "square.and.arrow.up" || symbol == "square.and.arrow.up.fill" { self = .share }
@@ -241,7 +246,7 @@ actor RevealAnimationLibrary {
     }
 
     func preload() async {
-        for kind in RevealAnimationKind.allCases { _ = await load(kind) }
+        for kind in RevealAnimationKind.assetCases { _ = await load(kind) }
     }
 }
 
