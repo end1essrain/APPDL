@@ -175,7 +175,7 @@ enum SigningService {
                         linkData.append(chunk)
                     })
                     guard let target = String(data: linkData, encoding: .utf8),
-                          !target.isEmpty, !target.hasPrefix("/"), !target.contains("\\\\") else {
+                          !target.isEmpty, !target.hasPrefix("/"), !target.contains("\\") else {
                         throw SigningServiceError.unsafeArchive
                     }
                     let resolvedTarget = URL(
