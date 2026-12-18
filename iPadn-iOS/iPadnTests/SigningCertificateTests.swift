@@ -51,6 +51,14 @@ final class SigningCertificateTests: XCTestCase {
         ))
     }
 
+    func testRecognizesMachOAndUniversalBinaryHeaders() {
+        XCTAssertTrue(SigningService.isMachOHeader(Data([0xCF, 0xFA, 0xED, 0xFE])))
+        XCTAssertTrue(SigningService.isMachOHeader(Data([0xCA, 0xFE, 0xBA, 0xBE])))
+        XCTAssertTrue(SigningService.isMachOHeader(Data([0xCA, 0xFE, 0xBA, 0xBF])))
+        XCTAssertFalse(SigningService.isMachOHeader(Data([0x00, 0x00, 0x00, 0x00])))
+        XCTAssertFalse(SigningService.isMachOHeader(Data([0xCF, 0xFA])))
+    }
+
     func testOldCertificateMetadataCanStillDecode() throws {
         let json = """
         {
