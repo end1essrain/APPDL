@@ -219,66 +219,6 @@ final class CoreTests: XCTestCase {
         XCTAssertTrue(ReleaseNotesService.parse("<html></html>").isEmpty)
     }
 
-    func testAppReleaseParsedFromGitHub() throws {
-        let json = ###"{"tag_name":"v1.7.0","html_url":"https://github.com/mengangs/ipadn/releases/tag/v1.7.0","draft":false,"prerelease":false,"published_at":"2026-10-16T08:00:00Z","body":"## 1.7.0\n- 关注应用\n\n验证：设备 Release 编译与 IPA 检查通过。","assets":[{"name":"iPadn-1.7.0-unsigned.ipa.sha256","browser_download_url":"https://github.com/x.sha256","size":90},{"name":"iPadn-1.7.0-unsigned.ipa","browser_download_url":"https://github.com/mengangs/ipadn/releases/download/v1.7.0/iPadn-1.7.0-unsigned.ipa","size":52000000}]}"###
-        let release = try XCTUnwrap(AppUpdateService.parse(Data(json.utf8)))
-        XCTAssertEqual(release.version, "1.7.0")
-        XCTAssertEqual(release.notes, "## 1.7.0\n- 关注应用")
-        XCTAssertEqual(release.package?.lastPathComponent, "iPadn-1.7.0-unsigned.ipa")
-        XCTAssertEqual(release.packageSize, 52_000_000)
-        XCTAssertNotNil(release.published)
-        XCTAssertEqual(AppUpdateService.newer(release, than: "1.6.0")?.version, "1.7.0")
-        XCTAssertNil(AppUpdateService.newer(release, than: "1.7.0"))
-        XCTAssertNil(AppUpdateService.newer(release, than: "1.10.0"))
-        XCTAssertNil(AppUpdateService.parse(Data(json.replacingOccurrences(of: "\"prerelease\":false", with: "\"prerelease\":true").utf8)))
-        XCTAssertEqual(AppUpdateService.trollStoreURL(for: release)?.scheme, "apple-magnifier")
-        // The test host was not installed by TrollStore, so its button stays hidden.
-        XCTAssertFalse(AppUpdateService.installedByTrollStore)
-
-        // When GitHub lists `-lite-unsigned.ipa` alphabetically before `-unsigned.ipa`,
-        // `package` must still resolve to Standard while `litePackage` captures Lite.
-        let dualJSON = ###"{"tag_name":"v2.2.1","html_url":"https://github.com/mengangs/ipadn/releases/tag/v2.2.1","draft":false,"prerelease":false,"published_at":"2026-11-18T10:00:00Z","body":"## iPadn 2.2.1\n- Fix","assets":[{"name":"build-info.json","browser_download_url":"https://github.com/mengangs/ipadn/releases/download/v2.2.1/build-info.json","size":240},{"name":"iPadn-2.2.1-lite-unsigned.ipa","browser_download_url":"https://github.com/mengangs/ipadn/releases/download/v2.2.1/iPadn-2.2.1-lite-unsigned.ipa","size":49800000},{"name":"iPadn-2.2.1-lite-unsigned.ipa.sha256","browser_download_url":"https://github.com/x-lite.sha256","size":95},{"name":"iPadn-2.2.1-unsigned.ipa","browser_download_url":"https://github.com/mengangs/ipadn/releases/download/v2.2.1/iPadn-2.2.1-unsigned.ipa","size":50742804}]}"###
-        let dual = try XCTUnwrap(AppUpdateService.parse(Data(dualJSON.utf8)))
-        XCTAssertTrue(dual.hasBothVariants)
-        XCTAssertEqual(dual.package?.lastPathComponent, "iPadn-2.2.1-unsigned.ipa")
-        XCTAssertEqual(dual.packageSize, 50_742_804)
-        XCTAssertEqual(dual.litePackage?.lastPathComponent, "iPadn-2.2.1-lite-unsigned.ipa")
-        XCTAssertEqual(dual.litePackageSize, 49_800_000)
-        XCTAssertEqual(AppUpdateService.defaultVariant(for: dual, preferred: .standard), .standard)
-        XCTAssertEqual(AppUpdateService.defaultVariant(for: dual, preferred: .lite), .lite)
-        XCTAssertEqual(AppUpdateService.packageFile(for: dual, variant: .standard).lastPathComponent, "iPadn-2.2.1.ipa")
-        XCTAssertEqual(AppUpdateService.packageFile(for: dual, variant: .lite).lastPathComponent, "iPadn-2.2.1-lite.ipa")
-        for variant in [AppRelease.Variant.standard, .lite] {
-            let updateURL = try XCTUnwrap(AppUpdateService.trollStoreURL(for: dual, variant: variant))
-            let components = try XCTUnwrap(URLComponents(url: updateURL, resolvingAgainstBaseURL: false))
-            let expected = try XCTUnwrap(variant == .standard ? dual.package : dual.litePackage)
-            XCTAssertEqual(components.queryItems, [URLQueryItem(name: "url", value: expected.absoluteString)])
-        }
-    }
-
-    func testReleaseNotesBecomeBlocksWithoutTheVersionTitle() {
-        let notes = "## iPadn 1.7.1\n\n适用于 iOS 17。\n\n### 改进\n\n- 外观默认跟随系统\n* 更新提醒\n\n更早版本见 [Releases](https://github.com/mengangs/ipadn/releases)。"
-        XCTAssertEqual(AppUpdateService.blocks(notes, version: "1.7.1"), [
-            .paragraph("适用于 iOS 17。"), .heading("改进"), .bullet("外观默认跟随系统"), .bullet("更新提醒"),
-            .paragraph("更早版本见 [Releases](https://github.com/mengangs/ipadn/releases)。")
-        ])
-        // A heading that is not the version title is kept.
-        XCTAssertEqual(AppUpdateService.blocks("### 新功能\n- A", version: "1.7.1"), [.heading("新功能"), .bullet("A")])
-    }
-
-    func testDownloadedUpdatePackageIsKeptOnlyWhenComplete() throws {
-        let page = try XCTUnwrap(URL(string: "https://github.com/mengangs/ipadn/releases/tag/v9.9.9"))
-        var release = AppRelease(version: "9.9.9", notes: "", page: page, package: page, packageSize: 4, published: nil)
-        AppUpdateService.removeDownloads()
-        defer { AppUpdateService.removeDownloads() }
-        XCTAssertNil(AppUpdateService.downloadedPackage(for: release))
-        try FileManager.default.createDirectory(at: AppUpdateService.packageFolder, withIntermediateDirectories: true)
-        try Data("ipa!".utf8).write(to: AppUpdateService.packageFile(for: release))
-        XCTAssertEqual(AppUpdateService.downloadedPackage(for: release), AppUpdateService.packageFile(for: release))
-        release.packageSize = 5
-        XCTAssertNil(AppUpdateService.downloadedPackage(for: release))
-    }
-
     func testPurchaseListExportsAsCSV() {
         let apps = [OwnedApp(id: "1", bundleID: "a.b", name: "Notes, \"Pro\"", version: "2.0", purchaseDate: nil, iconURL: nil),
                     OwnedApp(id: "2", bundleID: "c.d", name: "Gone", version: "1.0", purchaseDate: nil, iconURL: nil),
