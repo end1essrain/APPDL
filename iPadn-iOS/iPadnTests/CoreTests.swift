@@ -3029,8 +3029,8 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(FairPlayPresentation.shared.navigationRevision, revBefore,
                        "Clearing path on Pro Mode exit must not bump navigationRevision and trigger an onChange loop")
         store.settings.proMode = false
-        XCTAssertEqual(store.tabs.id, .downloads)
-        XCTAssertEqual(store.tabs.selection, 2)
+        XCTAssertEqual(store.tabs.id, .packages)
+        XCTAssertEqual(store.tabs.selection, 1)
     }
 
     @MainActor
