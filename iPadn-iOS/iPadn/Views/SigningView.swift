@@ -725,8 +725,14 @@ struct SigningHomeView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .navigationTitle("签名")
-        .navigationBarTitleDisplayMode(.large)
+        .navigationTitle("")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Text(selectedCategory == 0 ? "未签名" : (selectedCategory == 1 ? "已签名" : "配置"))
+                    .font(.headline)
+            }
+        }
     }
 }
 //
@@ -1077,7 +1083,7 @@ struct SigningConfigurationHomeView: View {
                 }
             }
         }
-        .navigationTitle("配置")
-        .navigationBarTitleDisplayMode(.large)
+        .navigationTitle("")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
