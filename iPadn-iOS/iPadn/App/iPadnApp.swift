@@ -47,7 +47,11 @@ enum AppContainer {
                 store.selectTab(.accounts)
                 store.accountNav.setRoutes([.accountManagement])
             }
-            if ProcessInfo.processInfo.arguments.contains("--purchased") { store.prepareAccountPreview(); store.selectTab(.purchased) }
+            if ProcessInfo.processInfo.arguments.contains("--purchased") {
+                store.prepareAccountPreview()
+                store.selectTab(.accounts)
+                store.accountNav.setRoutes([.purchased])
+            }
             if ProcessInfo.processInfo.arguments.contains("--archive") { store.prepareArchivePreview() }
             if ProcessInfo.processInfo.arguments.contains("--notice-preview") { store.infoMessage = "已复制到剪贴板" }
             return store
