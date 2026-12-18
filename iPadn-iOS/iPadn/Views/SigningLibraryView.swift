@@ -14,7 +14,6 @@ struct SigningLibraryView: View {
     var onSelectIPA: (URL) -> Void
     @AppStorage("signing.selectedIPAPath") private var selectedIPAPath = ""
     @State private var showingSigning = false
-    var onSelectIPA: (URL) -> Void
     @State private var files: [URL] = []
     @State private var importing = false
     @State private var errorMessage: String?
