@@ -196,16 +196,20 @@ enum SigningService {
         ))?.filter { $0.pathExtension == "app" } ?? []
         guard let appURL = applications.first else { throw SigningServiceError.invalidIPA }
 
-        let signed = Zsign.sign(
+        var completionSucceeded: Bool?
+        let accepted = Zsign.sign(
             appPath: appURL.path,
             provisionPath: profileURL.path,
             p12Path: p12URL.path,
             p12Password: password,
             customIdentifier: customIdentifier,
             customName: customName,
-            customVersion: customVersion
+            customVersion: customVersion,
+            completion: { success in completionSucceeded = success }
         )
-        guard signed else { throw SigningServiceError.signingFailed }
+        guard accepted, completionSucceeded == true else {
+            throw SigningServiceError.signingFailed
+        }
 
         let outputDirectory = rootDirectory.appendingPathComponent("Signed", isDirectory: true)
         try FileManager.default.createDirectory(at: outputDirectory, withIntermediateDirectories: true)
