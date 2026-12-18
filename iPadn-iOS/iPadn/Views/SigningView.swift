@@ -438,6 +438,16 @@ struct SigningView: View {
         let bundleID = customBundleID.trimmingCharacters(in: .whitespacesAndNewlines)
         let appName = customAppName.trimmingCharacters(in: .whitespacesAndNewlines)
         let version = customVersion.trimmingCharacters(in: .whitespacesAndNewlines)
+        let signingOptions = SigningOptions(
+            fileSharing: fileSharing,
+            itunesFileSharing: itunesFileSharing,
+            proMotion: proMotion,
+            gameMode: gameMode,
+            iPadFullscreen: iPadFullscreen,
+            removeURLSchemes: removeURLSchemes,
+            removeSupportedDevices: removeSupportedDevices,
+            appearance: SigningAppearance(rawValue: appearanceRaw) ?? .system
+        )
         isSigning = true
         signedIPAURL = nil
         Task {
@@ -450,16 +460,7 @@ struct SigningView: View {
                         customIdentifier: bundleID,
                         customName: appName,
                         customVersion: version,
-                        options: SigningOptions(
-                            fileSharing: fileSharing,
-                            itunesFileSharing: itunesFileSharing,
-                            proMotion: proMotion,
-                            gameMode: gameMode,
-                            iPadFullscreen: iPadFullscreen,
-                            removeURLSchemes: removeURLSchemes,
-                            removeSupportedDevices: removeSupportedDevices,
-                            appearance: SigningAppearance(rawValue: appearanceRaw) ?? .system
-                        )
+                        options: signingOptions
                     )
                 }.value
                 signedIPAURL = output
