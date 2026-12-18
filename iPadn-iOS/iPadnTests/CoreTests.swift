@@ -2994,7 +2994,7 @@ final class CoreTests: XCTestCase {
         store.settings.proMode = false
         store.selectTab(.accounts)
         XCTAssertEqual(store.tabs.id, .accounts)
-        XCTAssertEqual(store.tabs.selection, 3)
+        XCTAssertEqual(store.tabs.selection, 4)
 
         store.accountNav.setRoutes([.settings(.root)])
         store.settings.proMode = true
@@ -3030,7 +3030,7 @@ final class CoreTests: XCTestCase {
                        "Clearing path on Pro Mode exit must not bump navigationRevision and trigger an onChange loop")
         store.settings.proMode = false
         XCTAssertEqual(store.tabs.id, .downloads)
-        XCTAssertEqual(store.tabs.selection, 1)
+        XCTAssertEqual(store.tabs.selection, 2)
     }
 
     @MainActor
