@@ -95,19 +95,16 @@ struct SigningView: View {
 
             Section("资源库与软件源") {
                 NavigationLink {
+                    SigningLibraryView { url in
+                        selectIPAForSigning(url)
+                    }
+                } label: {
+                    Label("资源库", systemImage: "square.stack.3d.up")
+                }
+
+                NavigationLink {
                     SigningSourcesView { url in
-                        do {
-                            let app = try PackageService.inspect(url)
-                            selectedIPAURL = url
-                            selectedApp = app
-                            customBundleID = app.bundleID
-                            customAppName = app.name
-                            customVersion = app.version
-                            signedIPAURL = nil
-                            signedApp = nil
-                        } catch {
-                            errorMessage = error.localizedDescription
-                        }
+                        selectIPAForSigning(url)
                     }
                 } label: {
                     Label("软件源", systemImage: "shippingbox")
@@ -249,6 +246,21 @@ struct SigningView: View {
         .onAppear(perform: reloadCertificates)
         .onChange(of: selectedCertificateID) { newValue in
             if let newValue { certificatePassword = SigningService.password(for: newValue) ?? "" }
+        }
+    }
+
+    private func selectIPAForSigning(_ url: URL) {
+        do {
+            let app = try PackageService.inspect(url)
+            selectedIPAURL = url
+            selectedApp = app
+            customBundleID = app.bundleID
+            customAppName = app.name
+            customVersion = app.version
+            signedIPAURL = nil
+            signedApp = nil
+        } catch {
+            errorMessage = error.localizedDescription
         }
     }
 
