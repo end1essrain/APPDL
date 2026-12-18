@@ -576,10 +576,7 @@ struct RootView: View {
                 }
             }
         case .accounts:
-            NavigationStack {
-                SettingsView()
-                    .accountNavigationDestinations()
-            }
+            AccountsTabStack(nav: store.accountNav)
         default:
             NavigationStack { page(id) }
         }
@@ -605,7 +602,7 @@ private struct AccountsTabStack: View {
     @ObservedObject var nav: AccountNavigation
     var body: some View {
         NavigationStack(path: $nav.path) {
-            AccountsView()
+            SettingsView()
                 .accountNavigationDestinations()
         }
     }
