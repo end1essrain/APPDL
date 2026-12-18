@@ -484,7 +484,7 @@ enum SigningService {
     private static func removeComponents(_ paths: [String], from appURL: URL) throws {
         let root = appURL.standardizedFileURL
         for path in paths {
-            guard !path.isEmpty, !path.hasPrefix("/"), !path.contains("\\\\"),
+            guard !path.isEmpty, !path.hasPrefix("/"), !path.contains("\\"),
                   !path.split(separator: "/").contains("..") else {
                 throw SigningServiceError.unsafeArchive
             }
