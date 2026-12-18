@@ -5,18 +5,30 @@ import Zsign
 
 struct SigningCertificate: Codable, Identifiable, Sendable {
     let id: String
-    let name: String
+    var name: String
     let teamIdentifier: String
     let profileUUID: String
     let expirationDate: Date
+    var profileApplicationIdentifier: String? = nil
+    var entitlementKeys: [String]? = nil
+    var deviceCount: Int? = nil
+    var isAllDevices: Bool? = nil
+    var creationDate: Date? = nil
+    var developerCertificateCount: Int? = nil
+    var isDefault: Bool? = nil
 
     var isExpired: Bool { expirationDate <= Date() }
+    var daysUntilExpiration: Int {
+        Calendar.current.dateComponents([.day], from: Date(), to: expirationDate).day ?? 0
+    }
 }
 
 enum SigningServiceError: LocalizedError {
     case invalidCertificate
     case invalidPassword
     case expiredCertificate
+    case certificateProfileMismatch
+    case bundleIdentifierNotAllowed
     case invalidIPA
     case unsafeArchive
     case signingFailed
@@ -27,6 +39,8 @@ enum SigningServiceError: LocalizedError {
         case .invalidCertificate: return "描述文件无效或无法读取。"
         case .invalidPassword: return "P12 密码错误，或证书文件无效。"
         case .expiredCertificate: return "该签名证书已过期。"
+        case .certificateProfileMismatch: return "P12 中的开发者证书与描述文件不匹配，请导入正确的证书组合。"
+        case .bundleIdentifierNotAllowed: return "当前描述文件不允许使用这个 Bundle ID，请检查 App ID 或更换描述文件。"
         case .invalidIPA: return "未在 IPA 中找到 Payload 下的应用。"
         case .unsafeArchive: return "安装包包含不安全的文件路径，已停止处理。"
         case .signingFailed: return "Zsign 未能完成签名，请检查证书与描述文件是否匹配。"
@@ -81,7 +95,10 @@ enum SigningService {
         var importedItems: CFArray?
         let options = [kSecImportExportPassphrase as String: password] as CFDictionary
         let status = SecPKCS12Import(p12Data as CFData, options, &importedItems)
-        guard status == errSecSuccess, let identities = importedItems as? [[String: Any]], !identities.isEmpty else {
+        guard status == errSecSuccess,
+              let identities = importedItems as? [[String: Any]],
+              let identityItem = identities.first,
+              let identity = identityItem[kSecImportItemIdentity as String] as? SecIdentity else {
             throw SigningServiceError.invalidPassword
         }
 
@@ -93,10 +110,32 @@ enum SigningService {
         guard let profile = try PropertyListSerialization.propertyList(from: xmlData, options: [], format: nil) as? [String: Any],
               let expiration = profile["ExpirationDate"] as? Date,
               let team = (profile["TeamIdentifier"] as? [String])?.first,
-              let uuid = profile["UUID"] as? String else {
+              let uuid = profile["UUID"] as? String,
+              let profileCertificates = profile["DeveloperCertificates"] as? [Data],
+              !profileCertificates.isEmpty else {
             throw SigningServiceError.invalidCertificate
         }
         guard expiration > Date() else { throw SigningServiceError.expiredCertificate }
+
+        var identityCertificate: SecCertificate?
+        guard SecIdentityCopyCertificate(identity, &identityCertificate) == errSecSuccess,
+              let identityCertificate else {
+            throw SigningServiceError.invalidCertificate
+        }
+        let identityDER = SecCertificateCopyData(identityCertificate) as Data
+        guard profileCertificates.contains(identityDER) else {
+            throw SigningServiceError.certificateProfileMismatch
+        }
+
+        let entitlements = profile["Entitlements"] as? [String: Any] ?? [:]
+        let applicationIdentifier = entitlements["application-identifier"] as? String
+            ?? entitlements["com.apple.application-identifier"] as? String
+        let prefixes = profile["ApplicationIdentifierPrefix"] as? [String] ?? []
+        if let applicationIdentifier,
+           !prefixes.isEmpty,
+           !prefixes.contains(where: { applicationIdentifier.hasPrefix($0 + ".") }) {
+            throw SigningServiceError.invalidCertificate
+        }
 
         let id = UUID().uuidString
         let directory = rootDirectory.appendingPathComponent(id, isDirectory: true)
@@ -110,7 +149,14 @@ enum SigningService {
                 name: (profile["Name"] as? String) ?? (profile["AppIDName"] as? String) ?? "Apple Developer",
                 teamIdentifier: team,
                 profileUUID: uuid,
-                expirationDate: expiration
+                expirationDate: expiration,
+                profileApplicationIdentifier: applicationIdentifier,
+                entitlementKeys: entitlements.keys.sorted(),
+                deviceCount: (profile["ProvisionedDevices"] as? [String])?.count ?? 0,
+                isAllDevices: profile["ProvisionsAllDevices"] as? Bool ?? false,
+                creationDate: profile["CreationDate"] as? Date,
+                developerCertificateCount: profileCertificates.count,
+                isDefault: loadCertificates().isEmpty
             )
             var all = loadCertificates()
             all.append(item)
@@ -123,6 +169,36 @@ enum SigningService {
         }
     }
 
+    static func setDefaultCertificate(_ certificate: SigningCertificate) throws {
+        let updated = loadCertificates().map { item -> SigningCertificate in
+            var copy = item
+            copy.isDefault = item.id == certificate.id
+            return copy
+        }
+        try saveCertificates(updated)
+    }
+
+    static func renameCertificate(_ certificate: SigningCertificate, to name: String) throws {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        var updated = loadCertificates()
+        guard let index = updated.firstIndex(where: { $0.id == certificate.id }) else { return }
+        updated[index].name = trimmed
+        try saveCertificates(updated)
+    }
+
+    static func profileAllowsBundleIdentifier(_ bundleIdentifier: String, for certificate: SigningCertificate) -> Bool {
+        guard let pattern = certificate.profileApplicationIdentifier else { return true }
+        let candidate = certificate.teamIdentifier + "." + bundleIdentifier
+        guard pattern.hasPrefix(certificate.teamIdentifier + ".") else { return false }
+        let allowed = String(pattern.dropFirst(certificate.teamIdentifier.count + 1))
+        if allowed == "*" { return true }
+        if allowed.hasSuffix("*") {
+            return bundleIdentifier.hasPrefix(String(allowed.dropLast()))
+        }
+        return candidate == pattern
+    }
+
     static func deleteCertificate(_ certificate: SigningCertificate) {
         try? FileManager.default.removeItem(at: rootDirectory.appendingPathComponent(certificate.id))
         deletePassword(for: certificate.id)
@@ -131,6 +207,11 @@ enum SigningService {
 
     static func signIPA(at sourceURL: URL, with certificate: SigningCertificate, password: String, customIdentifier: String = "", customName: String = "", customVersion: String = "") throws -> URL {
         guard !certificate.isExpired else { throw SigningServiceError.expiredCertificate }
+        let normalizedIdentifier = customIdentifier.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !normalizedIdentifier.isEmpty,
+           !profileAllowsBundleIdentifier(normalizedIdentifier, for: certificate) {
+            throw SigningServiceError.bundleIdentifierNotAllowed
+        }
         let sourceAccess = sourceURL.startAccessingSecurityScopedResource()
         defer { if sourceAccess { sourceURL.stopAccessingSecurityScopedResource() } }
 
