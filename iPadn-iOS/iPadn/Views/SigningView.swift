@@ -25,11 +25,18 @@ struct SigningView: View {
         List {
             Section {
                 if certificates.isEmpty {
-                    ContentUnavailableView(
-                        "尚未导入签名证书",
-                        systemImage: "person.text.rectangle",
-                        description: Text("导入 .p12 证书和对应的 .mobileprovision 描述文件后即可开始签名。")
-                    )
+                    VStack(spacing: 8) {
+                        Image(systemName: "person.text.rectangle")
+                            .font(.largeTitle)
+                            .foregroundStyle(.secondary)
+                        Text("尚未导入签名证书").font(.headline)
+                        Text("导入 .p12 证书和对应的 .mobileprovision 描述文件后即可开始签名。")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 18)
                     .listRowBackground(Color.clear)
                 } else {
                     ForEach(certificates) { certificate in
