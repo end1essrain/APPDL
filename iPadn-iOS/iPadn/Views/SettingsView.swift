@@ -61,6 +61,10 @@ struct SettingsView: View {
         Form {
             if page == .root {
             Section {
+                NavigationLink(value: AccountRoute.accountManagement) {
+                    Label("账号管理", systemImage: "person.crop.circle")
+                }
+                .accessibilityIdentifier("settings.account-management")
                 pageLink(.downloads, "arrow.down.circle", "settings.page.downloads")
                 pageLink(.follow, "bell", "settings.page.follow")
                 pageLink(.appearance, "paintbrush", "settings.page.appearance")
