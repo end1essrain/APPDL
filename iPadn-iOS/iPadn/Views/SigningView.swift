@@ -224,6 +224,70 @@ struct SigningView: View {
                     }
                     .accessibilityIdentifier("signing.chooseIPA")
                 }
+                Section("签名证书") {
+                    NavigationLink {
+                        SigningView(workspace: .certificates)
+                    } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: "person.text.rectangle")
+                                .foregroundStyle(.secondary)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(selectedCertificate?.name ?? "尚未选择证书")
+                                    .foregroundStyle(.primary)
+                                if let certificate = selectedCertificate {
+                                    Text("Team ID：\(certificate.teamIdentifier)")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            Spacer()
+                            if selectedCertificate?.isExpired == true {
+                                Text("已过期").font(.caption).foregroundStyle(.red)
+                            } else if selectedCertificate?.isDefault == true {
+                                Text("默认").font(.caption).foregroundStyle(.tint)
+                            }
+                        }
+                    }
+                }
+
+                Section("应用信息") {
+                    TextField("应用名称（留空则使用默认配置）", text: $customAppName)
+                    TextField("Bundle ID（留空则使用默认配置）", text: $customBundleID)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    TextField("版本号（留空则使用默认配置）", text: $customVersion)
+                }
+
+                Section("Tweak / Dylib 注入") {
+                    if injectionURLs.isEmpty {
+                        Text("尚未添加动态库。导入兼容当前设备架构的 .dylib 后，签名时会自动注入。")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(injectionURLs, id: \.absoluteString) { url in
+                            HStack(spacing: 10) {
+                                Image(systemName: "puzzlepiece.extension")
+                                    .foregroundStyle(.secondary)
+                                Text(url.lastPathComponent).lineLimit(1)
+                                Spacer()
+                                Button(role: .destructive) {
+                                    SigningService.removeInjection(url)
+                                    injectionURLs = SigningService.loadInjections()
+                                } label: {
+                                    Image(systemName: "trash")
+                                }
+                                .buttonStyle(.borderless)
+                            }
+                        }
+                    }
+                    Button {
+                        importingDylibs = true
+                    } label: {
+                        Label("导入 Dylib", systemImage: "plus.circle")
+                    }
+                    .disabled(isSigning)
+                }
+
                 Section {
                     if isSigning {
                         HStack(spacing: 10) {
@@ -564,9 +628,9 @@ struct SigningView: View {
                 let app = try PackageService.inspect(url)
                 selectedIPAPath = url.path
                 selectedApp = app
-                customBundleID = app.bundleID
-                customAppName = app.name
-                customVersion = app.version
+                customBundleID = ""
+                customAppName = ""
+                customVersion = ""
                 signedIPAURL = nil
                 signedApp = nil
             } catch {
@@ -656,7 +720,7 @@ struct SigningHomeView: View {
                 case 1:
                     SigningLibraryView(mode: .signed) { _ in }
                 default:
-                    SigningView(workspace: .configuration)
+                    SigningConfigurationHomeView()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -977,5 +1041,43 @@ struct FeatherSigningOptionsView: View {
         }
         .navigationTitle("签名默认配置")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+
+// Feather Settings entry points adapted to iPadn's native services.
+// Copyright (C) Feather contributors. See https://github.com/claration/Feather.
+struct SigningConfigurationHomeView: View {
+    @AppStorage("signing.selectedIPAPath") private var selectedIPAPath = ""
+
+    var body: some View {
+        List {
+            Section("签名配置") {
+                NavigationLink {
+                    SigningView(workspace: .certificates)
+                } label: {
+                    Label("证书", systemImage: "person.text.rectangle")
+                }
+                NavigationLink {
+                    SigningSourcesView { url in
+                        selectedIPAPath = url.path
+                    }
+                } label: {
+                    Label("软件源", systemImage: "shippingbox")
+                }
+                NavigationLink {
+                    InstallationSettingsView()
+                } label: {
+                    Label("安装类型", systemImage: "arrow.down.app")
+                }
+                NavigationLink {
+                    FeatherSigningOptionsView()
+                } label: {
+                    Label("签名默认配置", systemImage: "slider.horizontal.3")
+                }
+            }
+        }
+        .navigationTitle("配置")
+        .navigationBarTitleDisplayMode(.large)
     }
 }
