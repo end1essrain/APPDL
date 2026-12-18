@@ -294,9 +294,7 @@ final class ToolStore: ObservableObject {
     let tabs = TabState()
     let accountNav = AccountNavigation()
     var tabOrder: [TabID] {
-        var order: [TabID] = [.signing]
-        if settings.proMode { order.append(.packages) }
-        order.append(contentsOf: [.downloads, .search, .accounts])
+        let order: [TabID] = [.signing, .packages, .downloads, .search, .accounts]
         return order
     }
     func selectTab(_ id: TabID) {
