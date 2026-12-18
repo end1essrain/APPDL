@@ -206,54 +206,6 @@ struct SigningView: View {
                 }
                 }
                 if workspace == .signing {
-                Section("待签名 IPA") {
-                    if let app = selectedApp {
-                        HStack(spacing: 12) {
-                            Image(systemName: "app.dashed")
-                                .font(.title2)
-                                .foregroundStyle(.secondary)
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(app.name).font(.body.weight(.semibold))
-                                Text(app.bundleID).font(.caption).foregroundStyle(.secondary)
-                                Text(app.version).font(.caption).foregroundStyle(.secondary)
-                            }
-                        }
-                    } else {
-                        Text("请选择一个 IPA 安装包")
-                            .foregroundStyle(.secondary)
-                    }
-    
-                    Button("选择 IPA", systemImage: "folder") {
-                        importingIPA = true
-                    }
-                    .accessibilityIdentifier("signing.chooseIPA")
-                }
-                Section("签名证书") {
-                    NavigationLink {
-                        SigningView(workspace: .certificates)
-                    } label: {
-                        HStack(spacing: 10) {
-                            Image(systemName: "person.text.rectangle")
-                                .foregroundStyle(.secondary)
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(selectedCertificate?.name ?? "尚未选择证书")
-                                    .foregroundStyle(.primary)
-                                if let certificate = selectedCertificate {
-                                    Text("Team ID：\(certificate.teamIdentifier)")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                            Spacer()
-                            if selectedCertificate?.isExpired == true {
-                                Text("已过期").font(.caption).foregroundStyle(.red)
-                            } else if selectedCertificate?.isDefault == true {
-                                Text("默认").font(.caption).foregroundStyle(.tint)
-                            }
-                        }
-                    }
-                }
-
                 Section("图标修改") {
                     HStack(spacing: 14) {
                         if let data = appIconData, let image = UIImage(data: data) {
@@ -274,6 +226,12 @@ struct SigningView: View {
                         }
                         Spacer()
                         Button("选择") { importingAppIcon = true }
+                    }
+                    if selectedApp == nil {
+                        Button("选择 IPA", systemImage: "folder") {
+                            importingIPA = true
+                        }
+                        .accessibilityIdentifier("signing.chooseIPA")
                     }
                 }
 
@@ -304,6 +262,32 @@ struct SigningView: View {
                         )
                     } label: {
                         LabeledContent("版本号", value: customVersion.isEmpty ? (selectedApp?.version ?? "未知") : customVersion)
+                    }
+                }
+
+                Section("签名证书") {
+                    NavigationLink {
+                        SigningView(workspace: .certificates)
+                    } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: "person.text.rectangle")
+                                .foregroundStyle(.secondary)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(selectedCertificate?.name ?? "尚未选择证书")
+                                    .foregroundStyle(.primary)
+                                if let certificate = selectedCertificate {
+                                    Text("Team ID：\(certificate.teamIdentifier)")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            Spacer()
+                            if selectedCertificate?.isExpired == true {
+                                Text("已过期").font(.caption).foregroundStyle(.red)
+                            } else if selectedCertificate?.isDefault == true {
+                                Text("默认").font(.caption).foregroundStyle(.tint)
+                            }
+                        }
                     }
                 }
 
