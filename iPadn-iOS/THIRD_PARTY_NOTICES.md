@@ -46,3 +46,27 @@ Apple 的 StoreAgent 等运行文件不包含在仓库或 IPA 中，由应用在
 `RevealInteraction.swift` 的原生手势识别器同时参考该提交的 [ItemListRevealTouchGestureRecognizer.swift](https://github.com/TelegramMessenger/Telegram-iOS/blob/24638bc69bd083981b178dd1e7f921eebbf7fc46/submodules/ItemListUI/Sources/ItemListRevealTouchGestureRecognizer.swift)，按本应用的 SwiftUI 列表宿主适配横向识别、纵向让行、速度采样、按钮点击与取消处理，遵循相同许可证。
 
 本仓库不包含 Apple 账号凭据、验证码、签名证书或私钥。
+
+
+## Zsign
+
+iPadn uses the **Zsign** Swift package for on-device IPA code signing.
+
+- Source: https://github.com/claration/zsign
+- Package branch: `package`
+- License: MIT
+- Copyright: (c) 2026 zhlynn
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
