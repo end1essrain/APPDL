@@ -297,17 +297,16 @@ struct RootView: View {
     private let searchDestination = Destination(id: .search, title: "搜索", symbol: "magnifyingglass", kind: .tabSearch)
     private let downloadsDestination = Destination(id: .downloads, title: "下载", symbol: "arrow.down.circle.fill", kind: .tabDownloads)
     private let packagesDestination = Destination(id: .packages, title: "应用包", symbol: "shippingbox.fill", kind: .tabPackages)
-    private let signingDestination = Destination(id: .signing, title: "签名", symbol: "signature", kind: .tabSigning)
-    private let purchasedDestination = Destination(id: .purchased, title: "已购", symbol: "bag.fill", kind: .tabPurchased)
-    private let accountsDestination = Destination(id: .accounts, title: "账号", symbol: "person.crop.circle.fill", kind: .tabAccount)
+    private let signingDestination = Destination(id: .signing, title: "签名", symbol: "pencil.and.outline", kind: .tabSigning)
+    private let accountsDestination = Destination(id: .accounts, title: "设置", symbol: "gearshape.fill", kind: .tabAccount)
 
     /// 应用包 sits between 下载 and 已购, and only exists while 专业模式 is on.
     private var destinations: [Destination] {
-        var list: [Destination] = [searchDestination, downloadsDestination]
+        var list: [Destination] = [signingDestination]
         if store.settings.proMode {
             list.append(packagesDestination)
         }
-        list.append(contentsOf: [signingDestination, purchasedDestination, accountsDestination])
+        list.append(contentsOf: [downloadsDestination, searchDestination, accountsDestination])
         return list
     }
 
@@ -375,24 +374,21 @@ struct RootView: View {
                 }
             } else {
                 TabView(selection: tabSelectionBinding) {
-                    pageStack(.search)
-                        .tabItem { tabLabel(searchDestination) }
-                        .tag(TabID.search)
-                    pageStack(.downloads)
-                        .tabItem { tabLabel(downloadsDestination) }
-                        .badge(downloadsBadge)
-                        .tag(TabID.downloads)
+                    pageStack(.signing)
+                        .tabItem { tabLabel(signingDestination) }
+                        .tag(TabID.signing)
                     if store.settings.proMode {
                         pageStack(.packages)
                             .tabItem { tabLabel(packagesDestination) }
                             .tag(TabID.packages)
                     }
-                    pageStack(.signing)
-                        .tabItem { tabLabel(signingDestination) }
-                        .tag(TabID.signing)
-                    pageStack(.purchased)
-                        .tabItem { tabLabel(purchasedDestination) }
-                        .tag(TabID.purchased)
+                    pageStack(.downloads)
+                        .tabItem { tabLabel(downloadsDestination) }
+                        .badge(downloadsBadge)
+                        .tag(TabID.downloads)
+                    pageStack(.search)
+                        .tabItem { tabLabel(searchDestination) }
+                        .tag(TabID.search)
                     pageStack(.accounts)
                         .tabItem { tabLabel(accountsDestination) }
                         .tag(TabID.accounts)
@@ -405,7 +401,7 @@ struct RootView: View {
                         selectedID: tabs.id,
                         reduceMotion: reduceMotion,
                         kinds: destinations.map(\.kind),
-                        enableVectorIcons: !vectorTabBarUnavailable,
+                        enableVectorIcons: false,
                         onVectorFallback: { vectorTabBarUnavailable = true }
                     )
                 }
@@ -587,17 +583,18 @@ struct RootView: View {
                 }
             }
         case .accounts:
-            AccountsTabStack(nav: store.accountNav)
+            NavigationStack {
+                SettingsView()
+                    .accountNavigationDestinations()
+            }
         default:
             NavigationStack { page(id) }
         }
     }
     @ViewBuilder private func tabLabel(_ item: Destination) -> some View {
-        if item.id != .signing, !vectorTabBarUnavailable, RevealAnimationLibrary.syncLoad(item.kind) != nil {
-            Label { Text(item.title) } icon: { Image(uiImage: TabVectorIconView.placeholderImage) }
-        } else {
-            Label(item.title, systemImage: item.symbol)
-        }
+        // Always provide a real SF Symbol. The old vector-icon path used an
+        // empty placeholder while attaching to UIKit's private tab-bar hierarchy.
+        Label(item.title, systemImage: item.symbol)
     }
     @ViewBuilder private func page(_ id: TabID) -> some View {
         switch id {
@@ -629,6 +626,8 @@ private struct AccountNavigationDestinationsModifier: ViewModifier {
                 switch route {
                 case .login:
                     LoginView()
+                case .accountManagement:
+                    AccountsView()
                 case .reauthenticate(let id):
                     LoginView(initialAccountID: id)
                 case .installedApps:
