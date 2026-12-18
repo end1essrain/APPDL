@@ -1,0 +1,12 @@
+{
+  "images" : [
+    {
+      "filename" : "appdl-developer.svg",
+      "idiom" : "universal"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}
