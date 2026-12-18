@@ -113,6 +113,13 @@ enum SigningService {
         ].contains(magic)
     }
 
+    private static func isMachOFile(at url: URL) -> Bool {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return false }
+        defer { try? handle.close() }
+        guard let header = try? handle.read(upToCount: 4), let header else { return false }
+        return isMachOHeader(header)
+    }
+
     static func importDylib(from sourceURL: URL) throws -> URL {
         guard sourceURL.pathExtension.lowercased() == "dylib" else {
             throw SigningServiceError.invalidInjection
@@ -124,9 +131,7 @@ enum SigningService {
         guard size > 0, size <= 200 * 1024 * 1024 else {
             throw SigningServiceError.invalidInjection
         }
-        let handle = try FileHandle(forReadingFrom: sourceURL)
-        defer { try? handle.close() }
-        guard let header = try handle.read(upToCount: 4), isMachOHeader(header) else {
+        guard isMachOFile(at: sourceURL) else {
             throw SigningServiceError.invalidInjection
         }
         try FileManager.default.createDirectory(at: injectionsDirectory, withIntermediateDirectories: true)
@@ -175,7 +180,7 @@ enum SigningService {
             try FileManager.default.createDirectory(at: frameworks, withIntermediateDirectories: true)
             for source in urls {
                 guard FileManager.default.fileExists(atPath: source.path),
-                      isMachOHeader(try Data(contentsOf: source, options: [.mappedIfSafe]).prefix(4)) else {
+                      isMachOFile(at: source) else {
                     throw SigningServiceError.invalidInjection
                 }
                 let destination = frameworks.appendingPathComponent(source.lastPathComponent)
