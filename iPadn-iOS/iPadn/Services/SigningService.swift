@@ -222,7 +222,7 @@ enum SigningService {
         do {
             let output = try Archive(url: outputURL, accessMode: .create)
             guard let enumerator = FileManager.default.enumerator(
-                at: work, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles]
+                at: work, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey, .isDirectoryKey], options: []
             ) else { throw SigningServiceError.outputFailed }
             for case let fileURL as URL in enumerator {
                 let values = try fileURL.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .isDirectoryKey])
