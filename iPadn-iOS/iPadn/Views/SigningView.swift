@@ -282,11 +282,11 @@ struct SigningView: View {
                 }
 
                 Section("应用信息") {
-                    TextField("应用名称（留空则保持原样）", text: $customAppName)
-                    TextField("Bundle ID（留空则保持原样）", text: $customBundleID)
+                    TextField("应用名称（留空则使用默认配置）", text: $customAppName)
+                    TextField("Bundle ID（留空则使用默认配置）", text: $customBundleID)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                    TextField("版本号（留空则保持原样）", text: $customVersion)
+                    TextField("版本号（留空则使用默认配置）", text: $customVersion)
                 }
     
                     NavigationLink {
@@ -469,9 +469,9 @@ struct SigningView: View {
             let app = try PackageService.inspect(url)
             selectedIPAPath = url.path
             selectedApp = app
-            customBundleID = app.bundleID
-            customAppName = app.name
-            customVersion = app.version
+            customBundleID = ""
+            customAppName = ""
+            customVersion = ""
             signedIPAURL = nil
             signedApp = nil
         } catch {
