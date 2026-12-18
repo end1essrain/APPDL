@@ -24,6 +24,32 @@ struct SigningCertificate: Codable, Identifiable, Sendable {
     }
 }
 
+enum SigningAppearance: String, CaseIterable, Identifiable {
+    case system = "default"
+    case light = "Light"
+    case dark = "Dark"
+
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .system: return "跟随系统"
+        case .light: return "浅色"
+        case .dark: return "深色"
+        }
+    }
+}
+
+struct SigningOptions: Sendable {
+    var fileSharing = false
+    var itunesFileSharing = false
+    var proMotion = false
+    var gameMode = false
+    var iPadFullscreen = false
+    var removeURLSchemes = false
+    var removeSupportedDevices = false
+    var appearance: SigningAppearance = .system
+}
+
 enum SigningServiceError: LocalizedError {
     case invalidCertificate
     case invalidPassword
@@ -208,7 +234,7 @@ enum SigningService {
         try? saveCertificates(loadCertificates().filter { $0.id != certificate.id })
     }
 
-    static func signIPA(at sourceURL: URL, with certificate: SigningCertificate, password: String, customIdentifier: String = "", customName: String = "", customVersion: String = "") throws -> URL {
+    static func signIPA(at sourceURL: URL, with certificate: SigningCertificate, password: String, customIdentifier: String = "", customName: String = "", customVersion: String = "", options: SigningOptions = SigningOptions()) throws -> URL {
         guard !certificate.isExpired else { throw SigningServiceError.expiredCertificate }
         let normalizedIdentifier = customIdentifier.trimmingCharacters(in: .whitespacesAndNewlines)
         if !normalizedIdentifier.isEmpty,
@@ -279,6 +305,7 @@ enum SigningService {
             at: payload, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]
         ))?.filter { $0.pathExtension == "app" } ?? []
         guard let appURL = applications.first else { throw SigningServiceError.invalidIPA }
+        try applyOptions(options, to: appURL)
 
         var completionSucceeded: Bool?
         let accepted = Zsign.sign(
@@ -317,6 +344,43 @@ enum SigningService {
             return outputURL
         } catch {
             try? FileManager.default.removeItem(at: outputURL)
+            throw SigningServiceError.outputFailed
+        }
+    }
+
+    static func applyOptions(_ options: SigningOptions, to appURL: URL) throws {
+        let infoURL = appURL.appendingPathComponent("Info.plist")
+        guard let info = NSMutableDictionary(contentsOf: infoURL) else {
+            throw SigningServiceError.invalidIPA
+        }
+
+        if options.fileSharing {
+            info["UISupportsDocumentBrowser"] = true
+            info["LSSupportsOpeningDocumentsInPlace"] = true
+        }
+        if options.itunesFileSharing {
+            info["UIFileSharingEnabled"] = true
+        }
+        if options.proMotion {
+            info["CADisableMinimumFrameDurationOnPhone"] = true
+        }
+        if options.gameMode {
+            info["GCSupportsGameMode"] = true
+        }
+        if options.iPadFullscreen {
+            info["UIRequiresFullScreen"] = true
+        }
+        if options.removeURLSchemes {
+            info.removeObject(forKey: "CFBundleURLTypes")
+        }
+        if options.removeSupportedDevices {
+            info.removeObject(forKey: "UISupportedDevices")
+        }
+        if options.appearance != .system {
+            info["UIUserInterfaceStyle"] = options.appearance.rawValue
+        }
+
+        guard info.write(to: infoURL, atomically: true) else {
             throw SigningServiceError.outputFailed
         }
     }
