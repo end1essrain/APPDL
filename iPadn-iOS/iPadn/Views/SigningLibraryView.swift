@@ -198,11 +198,13 @@ struct SigningLibraryDetailView: View {
             }
 
             Section {
-                Button {
-                    onSelectIPA(url)
-                    dismiss()
-                } label: {
-                    Label("使用此 IPA 签名", systemImage: "signature")
+                if url.deletingLastPathComponent().lastPathComponent != "Signed" {
+                    Button {
+                        onSelectIPA(url)
+                        dismiss()
+                    } label: {
+                        Label("使用此 IPA 签名", systemImage: "signature")
+                    }
                 }
                 ShareLink(item: url) {
                     Label("导出 / 分享 IPA", systemImage: "square.and.arrow.up")
