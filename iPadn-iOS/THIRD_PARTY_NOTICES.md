@@ -53,7 +53,7 @@ Apple 的 StoreAgent 等运行文件不包含在仓库或 IPA 中，由应用在
 iPadn uses the **Zsign** Swift package for on-device IPA code signing.
 
 - Source: https://github.com/claration/zsign
-- Package branch: `package`
+- Package revision: [`c4ba9da4283031c07efa03bce42c4b8602d22e73`](https://github.com/claration/zsign/commit/c4ba9da4283031c07efa03bce42c4b8602d22e73)
 - License: MIT
 - Copyright: (c) 2026 zhlynn
 
