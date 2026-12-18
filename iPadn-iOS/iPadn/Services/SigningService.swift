@@ -163,6 +163,29 @@ enum SigningService {
                 try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
             } else {
                 try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+                if entry.type == .symlink {
+                    guard entry.uncompressedSize > 0, entry.uncompressedSize <= 4096 else {
+                        throw SigningServiceError.unsafeArchive
+                    }
+                    var linkData = Data()
+                    _ = try input.extract(entry, consumer: { chunk in
+                        guard linkData.count + chunk.count <= 4096 else {
+                            throw SigningServiceError.unsafeArchive
+                        }
+                        linkData.append(chunk)
+                    })
+                    guard let target = String(data: linkData, encoding: .utf8),
+                          !target.isEmpty, !target.hasPrefix("/"), !target.contains("\\\\") else {
+                        throw SigningServiceError.unsafeArchive
+                    }
+                    let resolvedTarget = URL(
+                        fileURLWithPath: target,
+                        relativeTo: destination.deletingLastPathComponent()
+                    ).standardizedFileURL
+                    guard resolvedTarget.path.hasPrefix(work.standardizedFileURL.path + "/") else {
+                        throw SigningServiceError.unsafeArchive
+                    }
+                }
                 try input.extract(entry, to: destination)
             }
         }
