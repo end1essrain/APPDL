@@ -14,6 +14,10 @@ struct SigningView: View {
     @State private var selectedIPAURL: URL?
     @State private var selectedApp: StoreApp?
     @State private var signedIPAURL: URL?
+    @State private var signedApp: StoreApp?
+    @State private var showingSignedInstall = false
+    @EnvironmentObject private var store: ToolStore
+    @EnvironmentObject private var manager: DownloadManager
     @State private var isSigning = false
     @State private var errorMessage: String?
 
@@ -133,6 +137,11 @@ struct SigningView: View {
                 Section("签名完成") {
                     Label(signedIPAURL.lastPathComponent, systemImage: "checkmark.seal.fill")
                         .foregroundStyle(.primary)
+                    Button {
+                        showingSignedInstall = true
+                    } label: {
+                        Label("安装签名包", systemImage: "arrow.down.app")
+                    }
                     ShareLink(item: signedIPAURL) {
                         Label("导出 / 分享签名 IPA", systemImage: "square.and.arrow.up")
                     }
@@ -154,6 +163,16 @@ struct SigningView: View {
             allowsMultipleSelection: false
         ) { result in
             handleIPASelection(result)
+        }
+        .sheet(isPresented: $showingSignedInstall) {
+            if let signedIPAURL, let signedApp {
+                PackageInstallationView(
+                    job: DownloadJob(app: signedApp, status: .completed),
+                    packageFileURL: signedIPAURL
+                )
+                .environmentObject(store)
+                .environmentObject(manager)
+            }
         }
         .sheet(isPresented: $showingPasswordSheet, onDismiss: releasePendingAccess) {
             NavigationStack {
@@ -242,6 +261,7 @@ struct SigningView: View {
             reloadCertificates()
             selectedCertificateID = certificate.id
             signedIPAURL = nil
+            signedApp = nil
             showingPasswordSheet = false
         } catch {
             errorMessage = error.localizedDescription
@@ -265,6 +285,7 @@ struct SigningView: View {
                 selectedIPAURL = url
                 selectedApp = app
                 signedIPAURL = nil
+                signedApp = nil
             } catch {
                 errorMessage = error.localizedDescription
             }
@@ -282,6 +303,7 @@ struct SigningView: View {
                     try SigningService.signIPA(at: source, with: certificate, password: password)
                 }.value
                 signedIPAURL = output
+                signedApp = try PackageService.inspect(output)
             } catch {
                 errorMessage = error.localizedDescription
             }
