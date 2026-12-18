@@ -24,7 +24,7 @@ struct SigningCertificate: Codable, Identifiable, Sendable {
     }
 }
 
-enum SigningAppearance: String, CaseIterable, Identifiable {
+enum SigningAppearance: String, CaseIterable, Identifiable, Sendable {
     case system = "default"
     case light = "Light"
     case dark = "Dark"
