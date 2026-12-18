@@ -56,6 +56,8 @@ enum SigningServiceError: LocalizedError {
     case expiredCertificate
     case certificateProfileMismatch
     case bundleIdentifierNotAllowed
+    case invalidInjection
+    case injectionFailed
     case invalidIPA
     case unsafeArchive
     case signingFailed
@@ -68,6 +70,8 @@ enum SigningServiceError: LocalizedError {
         case .expiredCertificate: return "该签名证书已过期。"
         case .certificateProfileMismatch: return "P12 中的开发者证书与描述文件不匹配，请导入正确的证书组合。"
         case .bundleIdentifierNotAllowed: return "当前描述文件不允许使用这个 Bundle ID，请检查 App ID 或更换描述文件。"
+        case .invalidInjection: return "只能导入有效的 Mach-O 动态库文件（.dylib）。"
+        case .injectionFailed: return "动态库注入失败，请检查该动态库的架构和兼容性。"
         case .invalidIPA: return "未在 IPA 中找到 Payload 下的应用。"
         case .unsafeArchive: return "安装包包含不安全的文件路径，已停止处理。"
         case .signingFailed: return "Zsign 未能完成签名，请检查证书与描述文件是否匹配。"
@@ -89,6 +93,118 @@ enum SigningService {
     private static var certificatesFile: URL {
         rootDirectory.appendingPathComponent("certificates.json")
     }
+
+    private static var injectionsDirectory: URL {
+        rootDirectory.appendingPathComponent("Injections", isDirectory: true)
+    }
+
+    static func isMachOHeader(_ data: Data) -> Bool {
+        guard data.count >= 4 else { return false }
+        let magic = Array(data.prefix(4))
+        return [
+            [0xCF, 0xFA, 0xED, 0xFE], // 64-bit little endian
+            [0xCE, 0xFA, 0xED, 0xFE], // 32-bit little endian
+            [0xFE, 0xED, 0xFA, 0xCF], // 64-bit big endian
+            [0xFE, 0xED, 0xFA, 0xCE], // 32-bit big endian
+            [0xCA, 0xFE, 0xBA, 0xBE], // universal
+            [0xBE, 0xBA, 0xFE, 0xCA],
+            [0xCA, 0xFE, 0xBA, 0xBF], // universal 64-bit
+            [0xBF, 0xBA, 0xFE, 0xCA]
+        ].contains(magic)
+    }
+
+    static func importDylib(from sourceURL: URL) throws -> URL {
+        guard sourceURL.pathExtension.lowercased() == "dylib" else {
+            throw SigningServiceError.invalidInjection
+        }
+        let access = sourceURL.startAccessingSecurityScopedResource()
+        defer { if access { sourceURL.stopAccessingSecurityScopedResource() } }
+        let attributes = try FileManager.default.attributesOfItem(atPath: sourceURL.path)
+        let size = (attributes[.size] as? NSNumber)?.int64Value ?? 0
+        guard size > 0, size <= 200 * 1024 * 1024 else {
+            throw SigningServiceError.invalidInjection
+        }
+        let handle = try FileHandle(forReadingFrom: sourceURL)
+        defer { try? handle.close() }
+        guard let header = try handle.read(upToCount: 4), isMachOHeader(header) else {
+            throw SigningServiceError.invalidInjection
+        }
+        try FileManager.default.createDirectory(at: injectionsDirectory, withIntermediateDirectories: true)
+        let name = sourceURL.lastPathComponent
+        var destination = injectionsDirectory.appendingPathComponent(name)
+        if FileManager.default.fileExists(atPath: destination.path) {
+            destination = injectionsDirectory.appendingPathComponent(
+                sourceURL.deletingPathExtension().lastPathComponent + "-" + String(UUID().uuidString.prefix(8))
+            ).appendingPathExtension("dylib")
+        }
+        try FileManager.default.copyItem(at: sourceURL, to: destination)
+        return destination
+    }
+
+    static func loadInjections() -> [URL] {
+        (try? FileManager.default.contentsOfDirectory(
+            at: injectionsDirectory,
+            includingPropertiesForKeys: nil,
+            options: [.skipsHiddenFiles]
+        ))?.filter { $0.pathExtension.lowercased() == "dylib" }
+            .sorted { $0.lastPathComponent.localizedCaseInsensitiveCompare($1.lastPathComponent) == .orderedAscending } ?? []
+    }
+
+    static func removeInjection(_ url: URL) {
+        let base = injectionsDirectory.standardizedFileURL.path + "/"
+        guard url.standardizedFileURL.path.hasPrefix(base) else { return }
+        try? FileManager.default.removeItem(at: url)
+    }
+
+    private static func injectDylibs(_ urls: [URL], into appURL: URL, includeExtensions: Bool) throws {
+        guard !urls.isEmpty else { return }
+        let bundles = [appURL] + (includeExtensions ? extensionBundles(in: appURL) : [])
+        for bundleURL in bundles {
+            let infoURL = bundleURL.appendingPathComponent("Info.plist")
+            guard let info = NSDictionary(contentsOf: infoURL),
+                  let executableName = info["CFBundleExecutable"] as? String else {
+                if bundleURL == appURL { throw SigningServiceError.invalidIPA }
+                continue
+            }
+            let executableURL = bundleURL.appendingPathComponent(executableName)
+            guard FileManager.default.fileExists(atPath: executableURL.path) else {
+                if bundleURL == appURL { throw SigningServiceError.invalidIPA }
+                continue
+            }
+            let frameworks = bundleURL.appendingPathComponent("Frameworks", isDirectory: true)
+            try FileManager.default.createDirectory(at: frameworks, withIntermediateDirectories: true)
+            for source in urls {
+                guard FileManager.default.fileExists(atPath: source.path),
+                      isMachOHeader(try Data(contentsOf: source, options: [.mappedIfSafe]).prefix(4)) else {
+                    throw SigningServiceError.invalidInjection
+                }
+                let destination = frameworks.appendingPathComponent(source.lastPathComponent)
+                if FileManager.default.fileExists(atPath: destination.path) {
+                    throw SigningServiceError.injectionFailed
+                }
+                try FileManager.default.copyItem(at: source, to: destination)
+                let loadCommand = "@executable_path/Frameworks/" + source.lastPathComponent
+                guard Zsign.injectDyLib(appExecutable: executableURL.path, with: loadCommand) else {
+                    throw SigningServiceError.injectionFailed
+                }
+            }
+        }
+    }
+
+    private static func extensionBundles(in appURL: URL) -> [URL] {
+        guard let enumerator = FileManager.default.enumerator(
+            at: appURL,
+            includingPropertiesForKeys: [.isDirectoryKey],
+            options: [.skipsHiddenFiles]
+        ) else { return [] }
+        var bundles: [URL] = []
+        for case let url as URL in enumerator where url.pathExtension == "appex" {
+            bundles.append(url)
+            enumerator.skipDescendants()
+        }
+        return bundles
+    }
+
 
     static func loadCertificates() -> [SigningCertificate] {
         guard let data = try? Data(contentsOf: certificatesFile),
@@ -234,7 +350,7 @@ enum SigningService {
         try? saveCertificates(loadCertificates().filter { $0.id != certificate.id })
     }
 
-    static func signIPA(at sourceURL: URL, with certificate: SigningCertificate, password: String, customIdentifier: String = "", customName: String = "", customVersion: String = "", options: SigningOptions = SigningOptions()) throws -> URL {
+    static func signIPA(at sourceURL: URL, with certificate: SigningCertificate, password: String, customIdentifier: String = "", customName: String = "", customVersion: String = "", options: SigningOptions = SigningOptions(), injectionURLs: [URL] = [], injectIntoExtensions: Bool = false) throws -> URL {
         guard !certificate.isExpired else { throw SigningServiceError.expiredCertificate }
         let normalizedIdentifier = customIdentifier.trimmingCharacters(in: .whitespacesAndNewlines)
         if !normalizedIdentifier.isEmpty,
@@ -306,6 +422,7 @@ enum SigningService {
         ))?.filter { $0.pathExtension == "app" } ?? []
         guard let appURL = applications.first else { throw SigningServiceError.invalidIPA }
         try applyOptions(options, to: appURL)
+        try injectDylibs(injectionURLs, into: appURL, includeExtensions: injectIntoExtensions)
 
         var completionSucceeded: Bool?
         let accepted = Zsign.sign(
