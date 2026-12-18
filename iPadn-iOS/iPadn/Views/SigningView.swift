@@ -13,6 +13,9 @@ struct SigningView: View {
     @State private var showingPasswordSheet = false
     @State private var selectedIPAURL: URL?
     @State private var selectedApp: StoreApp?
+    @State private var customBundleID = ""
+    @State private var customAppName = ""
+    @State private var customVersion = ""
     @State private var signedIPAURL: URL?
     @State private var signedApp: StoreApp?
     @State private var showingSignedInstall = false
@@ -111,6 +114,14 @@ struct SigningView: View {
                     importingIPA = true
                 }
                 .accessibilityIdentifier("signing.chooseIPA")
+            }
+
+            Section("签名选项") {
+                TextField("应用名称（留空则保持原样）", text: $customAppName)
+                TextField("Bundle ID（留空则保持原样）", text: $customBundleID)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                TextField("版本号（留空则保持原样）", text: $customVersion)
             }
 
             Section {
@@ -284,6 +295,9 @@ struct SigningView: View {
                 let app = try PackageService.inspect(url)
                 selectedIPAURL = url
                 selectedApp = app
+                customBundleID = app.bundleID
+                customAppName = app.name
+                customVersion = app.version
                 signedIPAURL = nil
                 signedApp = nil
             } catch {
@@ -295,12 +309,22 @@ struct SigningView: View {
     private func startSigning() {
         guard let source = selectedIPAURL, let certificate = selectedCertificate else { return }
         let password = certificatePassword
+        let bundleID = customBundleID.trimmingCharacters(in: .whitespacesAndNewlines)
+        let appName = customAppName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let version = customVersion.trimmingCharacters(in: .whitespacesAndNewlines)
         isSigning = true
         signedIPAURL = nil
         Task {
             do {
                 let output = try await Task.detached(priority: .userInitiated) {
-                    try SigningService.signIPA(at: source, with: certificate, password: password)
+                    try SigningService.signIPA(
+                        at: source,
+                        with: certificate,
+                        password: password,
+                        customIdentifier: bundleID,
+                        customName: appName,
+                        customVersion: version
+                    )
                 }.value
                 signedIPAURL = output
                 signedApp = try PackageService.inspect(output)
