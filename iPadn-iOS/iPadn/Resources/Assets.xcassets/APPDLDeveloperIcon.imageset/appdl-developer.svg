@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#18C8F2"/>
+      <stop offset="0.52" stop-color="#087BFA"/>
+      <stop offset="1" stop-color="#0750D8"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity=".98"/>
+      <stop offset="1" stop-color="#CDEBFF" stop-opacity=".78"/>
+    </linearGradient>
+    <linearGradient id="pencil" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#FFF0EA"/>
+      <stop offset=".55" stop-color="#F7B6B1"/>
+      <stop offset="1" stop-color="#E78D94"/>
+    </linearGradient>
+    <clipPath id="clip"><rect width="1024" height="1024" rx="220"/></clipPath>
+  </defs>
+  <g clip-path="url(#clip)">
+    <rect width="1024" height="1024" fill="url(#bg)"/>
+    <g stroke="#B9F1FF" stroke-opacity=".25" stroke-width="10">
+      <path d="M0 256H1024M0 512H1024M0 768H1024M256 0V1024M512 0V1024M768 0V1024"/>
+    </g>
+    <rect x="8" y="8" width="1008" height="1008" rx="214" fill="none" stroke="#C8F5FF" stroke-opacity=".42" stroke-width="18"/>
+    <!-- crossed pencil -->
+    <g transform="rotate(31 500 500)">
+      <rect x="443" y="154" width="118" height="690" rx="58" fill="url(#glass)" stroke="#FFFFFF" stroke-width="15"/>
+      <path d="M443 220Q502 166 561 220V320H443Z" fill="url(#pencil)" stroke="#F8D7D4" stroke-width="10"/>
+      <path d="M443 154Q502 94 561 154L502 224Z" fill="#34465A"/>
+      <path d="M502 94L561 154L502 224L443 154Z" fill="#F2C3B8"/>
+      <path d="M443 760H561V844Q502 906 443 844Z" fill="#F1A7A7" stroke="#F8D7D4" stroke-width="10"/>
+    </g>
+    <!-- crossed paintbrush -->
+    <g transform="rotate(-31 520 510)">
+      <rect x="464" y="168" width="112" height="680" rx="56" fill="url(#glass)" stroke="#EAFBFF" stroke-width="14"/>
+      <path d="M464 720H576V826Q520 906 464 826Z" fill="#E8F6FF" fill-opacity=".82"/>
+      <path d="M464 168Q520 94 576 168L576 248H464Z" fill="#D7F0FF" fill-opacity=".92"/>
+      <path d="M464 168Q520 104 576 168" fill="none" stroke="#FFFFFF" stroke-width="12"/>
+      <path d="M462 805Q520 846 578 805L616 876Q520 972 424 876Z" fill="#F5A22D" stroke="#FFD27B" stroke-width="13"/>
+    </g>
+    <!-- ruler across the A -->
+    <rect x="146" y="574" width="732" height="100" rx="24" fill="#70E7FF" fill-opacity=".52" stroke="#37D8FF" stroke-width="14"/>
+    <path d="M188 592V644M228 592V632M268 592V644M308 592V632M348 592V644M388 592V632M428 592V644M468 592V632M508 592V644M548 592V632M588 592V644M628 592V632M668 592V644M708 592V632M748 592V644M788 592V632M828 592V644" stroke="#126DCB" stroke-width="10" stroke-linecap="round"/>
+    <path d="M170 590H854" stroke="#FFFFFF" stroke-opacity=".58" stroke-width="8" stroke-linecap="round"/>
+  </g>
+</svg>
