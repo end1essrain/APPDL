@@ -48,6 +48,7 @@ struct SigningOptions: Sendable {
     var removeURLSchemes = false
     var removeSupportedDevices = false
     var appearance: SigningAppearance = .system
+    var minimumOSVersion: String? = nil
 }
 
 enum SigningServiceError: LocalizedError {
@@ -500,6 +501,9 @@ enum SigningService {
         }
         if options.appearance != .system {
             info["UIUserInterfaceStyle"] = options.appearance.rawValue
+        }
+        if let minimumOSVersion = options.minimumOSVersion {
+            info["MinimumOSVersion"] = minimumOSVersion
         }
 
         guard info.write(to: infoURL, atomically: true) else {
