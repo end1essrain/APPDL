@@ -1,7 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-private enum SigningWorkspace {
+private enum SigningWorkspace: Equatable {
     case dashboard
     case certificates
     case signing
@@ -21,6 +21,7 @@ struct SigningView: View {
     @State private var workspace: SigningWorkspace
     @State private var certificates: [SigningCertificate] = []
     @State private var selectedCertificateID: String?
+    @AppStorage("signing.selectedCertificateID") private var persistedCertificateID = ""
     @State private var certificatePassword = ""
     @State private var pendingP12URL: URL?
     @State private var pendingProfileURL: URL?
@@ -28,11 +29,11 @@ struct SigningView: View {
     @State private var importingCertificate = false
     @State private var importingIPA = false
     @State private var showingPasswordSheet = false
-    @State private var selectedIPAURL: URL?
+    @AppStorage("signing.selectedIPAPath") private var selectedIPAPath = ""
     @State private var selectedApp: StoreApp?
-    @State private var customBundleID = ""
-    @State private var customAppName = ""
-    @State private var customVersion = ""
+    @AppStorage("signing.customBundleID") private var customBundleID = ""
+    @AppStorage("signing.customAppName") private var customAppName = ""
+    @AppStorage("signing.customVersion") private var customVersion = ""
     @State private var signedIPAURL: URL?
     @State private var signedApp: StoreApp?
     @State private var showingSignedInstall = false
@@ -55,8 +56,13 @@ struct SigningView: View {
     @AppStorage("signing.options.removeSupportedDevices") private var removeSupportedDevices = false
     @AppStorage("signing.options.appearance") private var appearanceRaw = SigningAppearance.system.rawValue
 
-    init(workspace: SigningWorkspace = .dashboard) {
+    fileprivate init(workspace: SigningWorkspace = .dashboard) {
         _workspace = State(initialValue: workspace)
+    }
+
+    private var selectedIPAURL: URL? {
+        get { selectedIPAPath.isEmpty ? nil : URL(fileURLWithPath: selectedIPAPath) }
+        set { selectedIPAPath = newValue?.path ?? "" }
     }
 
     private var selectedCertificate: SigningCertificate? {
@@ -415,9 +421,20 @@ struct SigningView: View {
                 }
             }
         }
-        .onAppear(perform: reloadCertificates)
+        .onAppear {
+            if selectedCertificateID == nil, !persistedCertificateID.isEmpty {
+                selectedCertificateID = persistedCertificateID
+            }
+            reloadCertificates()
+            if selectedApp == nil, let selectedIPAURL {
+                selectedApp = try? PackageService.inspect(selectedIPAURL)
+            }
+        }
         .onChange(of: selectedCertificateID) { newValue in
-            if let newValue { certificatePassword = SigningService.password(for: newValue) ?? "" }
+            if let newValue {
+                persistedCertificateID = newValue
+                certificatePassword = SigningService.password(for: newValue) ?? ""
+            }
         }
     }
 
@@ -439,7 +456,8 @@ struct SigningView: View {
     private func reloadCertificates() {
         certificates = SigningService.loadCertificates()
         if selectedCertificateID == nil || !certificates.contains(where: { $0.id == selectedCertificateID }) {
-            selectedCertificateID = certificates.first(where: { $0.isDefault == true })?.id ?? certificates.first?.id
+            let saved = certificates.first(where: { $0.id == persistedCertificateID })
+            selectedCertificateID = saved?.id ?? certificates.first(where: { $0.isDefault == true })?.id ?? certificates.first?.id
         }
         if let selectedCertificateID {
             certificatePassword = SigningService.password(for: selectedCertificateID) ?? ""
