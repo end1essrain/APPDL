@@ -300,14 +300,9 @@ struct RootView: View {
     private let signingDestination = Destination(id: .signing, title: "签名", symbol: "pencil.and.outline", kind: .tabSigning)
     private let accountsDestination = Destination(id: .accounts, title: "设置", symbol: "gearshape.fill", kind: .tabAccount)
 
-    /// 应用包 sits between 下载 and 已购, and only exists while 专业模式 is on.
+    /// The bottom bar follows the requested fixed order; 应用包 remains visible even when Pro Mode is off.
     private var destinations: [Destination] {
-        var list: [Destination] = [signingDestination]
-        if store.settings.proMode {
-            list.append(packagesDestination)
-        }
-        list.append(contentsOf: [downloadsDestination, searchDestination, accountsDestination])
-        return list
+        [signingDestination, packagesDestination, downloadsDestination, searchDestination, accountsDestination]
     }
 
     private var tabOrder: [TabID] { destinations.map(\.id) }
@@ -357,7 +352,7 @@ struct RootView: View {
                     // detail column. Stacking sibling NavigationStacks in a ZStack causes SwiftUI
                     // to coalesce their navigation bars and path bindings—leaking hidden-tab toolbar
                     // buttons and blocking Account sub-page pushes when Pro Mode adds PackagesView.
-                    let activeTab: TabID = (tabs.id == .packages && !store.settings.proMode) ? .search : tabs.id
+                    let activeTab = tabs.id
                     Group {
                         switch activeTab {
                         case .search: pageStack(.search)
@@ -377,11 +372,9 @@ struct RootView: View {
                     pageStack(.signing)
                         .tabItem { tabLabel(signingDestination) }
                         .tag(TabID.signing)
-                    if store.settings.proMode {
-                        pageStack(.packages)
-                            .tabItem { tabLabel(packagesDestination) }
-                            .tag(TabID.packages)
-                    }
+                    pageStack(.packages)
+                        .tabItem { tabLabel(packagesDestination) }
+                        .tag(TabID.packages)
                     pageStack(.downloads)
                         .tabItem { tabLabel(downloadsDestination) }
                         .badge(downloadsBadge)
