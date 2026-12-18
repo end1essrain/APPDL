@@ -1672,6 +1672,45 @@
 			isa = PBXBuildFile;
 			productRef = F7DFB174695B0A1A0FA95C8C;
 		};
+
+		A0A0A0A0A0A0A0A0A0A0A001 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "Services/SigningService.swift";
+			sourceTree = "<group>";
+		};
+		A0A0A0A0A0A0A0A0A0A0A002 = {
+			isa = PBXBuildFile;
+			fileRef = A0A0A0A0A0A0A0A0A0A0A001;
+		};
+		A0A0A0A0A0A0A0A0A0A0A003 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "Views/SigningView.swift";
+			sourceTree = "<group>";
+		};
+		A0A0A0A0A0A0A0A0A0A0A004 = {
+			isa = PBXBuildFile;
+			fileRef = A0A0A0A0A0A0A0A0A0A0A003;
+		};
+		B0B0B0B0B0B0B0B0B0B0B001 = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/claration/zsign.git";
+			requirement = {
+				kind = branch;
+				branch = package;
+			};
+		};
+		B0B0B0B0B0B0B0B0B0B0B002 = {
+			isa = XCSwiftPackageProductDependency;
+			package = B0B0B0B0B0B0B0B0B0B0B001;
+			productName = Zsign;
+		};
+		B0B0B0B0B0B0B0B0B0B0B003 = {
+			isa = PBXBuildFile;
+			productRef = B0B0B0B0B0B0B0B0B0B0B002;
+		};
+
 		A5660BF89DD2D657048780AB = {
 			isa = PBXGroup;
 			children = (
@@ -1813,6 +1852,8 @@
 				262CA155926835A2731AAAC8,
 				F3DB2492E80217C25964B1F3,
 				C1E36C75A6B6E7BC0D47881C,
+				A0A0A0A0A0A0A0A0A0A0A001,
+				A0A0A0A0A0A0A0A0A0A0A003,
 			);
 			path = iPadn;
 			sourceTree = "<group>";
@@ -1981,6 +2022,8 @@
 				048737C92F69EE7792D86FB8,
 				602C803087A12AEA20D12013,
 				A1F4EF592471EABF4786BF74,
+				A0A0A0A0A0A0A0A0A0A0A002,
+				A0A0A0A0A0A0A0A0A0A0A004,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -2029,6 +2072,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				0E2952C57168E56459E1915B,
+				B0B0B0B0B0B0B0B0B0B0B003,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -2355,6 +2399,7 @@
 			name = iPadn;
 			packageProductDependencies = (
 				0507EAB0D89D8F0B76FF0550,
+				B0B0B0B0B0B0B0B0B0B0B002,
 			);
 			productName = iPadn;
 			productReference = DEF93E8F8AC229A0D98BBEFA;
@@ -2770,6 +2815,7 @@
 			);
 			packageReferences = (
 				9BC77B6C9BFAFB5749CF4757,
+				B0B0B0B0B0B0B0B0B0B0B001,
 			);
 		};
 	};
