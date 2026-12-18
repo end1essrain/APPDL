@@ -734,7 +734,9 @@ struct SigningView: View {
             removeURLSchemes: removeURLSchemes || featherDefaults.removeURLScheme,
             removeSupportedDevices: removeSupportedDevices,
             appearance: SigningAppearance(rawValue: appearanceRaw) == .system ? featherAppearance : (SigningAppearance(rawValue: appearanceRaw) ?? .system),
-            minimumOSVersion: featherDefaults.minimumAppRequirement == .default ? nil : featherDefaults.minimumAppRequirement.rawValue
+            minimumOSVersion: featherDefaults.minimumAppRequirement == .default ? nil : featherDefaults.minimumAppRequirement.rawValue,
+            removeProvisioning: featherDefaults.removeProvisioning,
+            removeFiles: featherDefaults.removeFiles
         )
         isSigning = true
         signedIPAURL = nil
