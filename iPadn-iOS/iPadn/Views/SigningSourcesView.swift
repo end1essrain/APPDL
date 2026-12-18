@@ -205,7 +205,7 @@ enum SigningSourceService {
             .replacingOccurrences(of: ":", with: "-")
         var destination = library.appendingPathComponent(safeName).appendingPathExtension("ipa")
         if FileManager.default.fileExists(atPath: destination.path) {
-            destination = library.appendingPathComponent(safeName + "-" + UUID().uuidString.prefix(8)).appendingPathExtension("ipa")
+            destination = library.appendingPathComponent(safeName + "-" + String(UUID().uuidString.prefix(8))).appendingPathExtension("ipa")
         }
         try FileManager.default.moveItem(at: temporaryURL, to: destination)
         return destination
@@ -280,7 +280,7 @@ struct SigningSourcesView: View {
 
             Section("已添加的软件源") {
                 if model.sources.isEmpty {
-                    ContentUnavailableView("暂无软件源", systemImage: "tray", description: Text("添加 AltStore 格式的软件源后，可浏览应用并下载 IPA。"))
+                    VStack(spacing: 8) { Image(systemName: "tray").font(.largeTitle).foregroundStyle(.secondary); Text("暂无软件源").font(.headline); Text("添加 AltStore 格式的软件源后，可浏览应用并下载 IPA。").font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center) }.frame(maxWidth: .infinity).padding(.vertical, 18)
                 } else {
                     ForEach(model.sources) { source in
                         NavigationLink {
@@ -393,7 +393,7 @@ struct SigningSourceDetailView: View {
         .navigationTitle("源应用")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .navigationBarTrailing) {
                 Button {
                     Task {
                         do { source = try await model.refresh(source) }
