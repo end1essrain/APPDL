@@ -26,6 +26,9 @@ struct SigningView: View {
     @State private var showingRenameCertificate = false
     @State private var renamingCertificateID: String?
     @State private var certificateNewName = ""
+    @State private var injectionURLs = SigningService.loadInjections()
+    @State private var importingDylibs = false
+    @AppStorage("signing.options.injectIntoExtensions") private var injectIntoExtensions = false
     @AppStorage("signing.options.fileSharing") private var fileSharing = false
     @AppStorage("signing.options.itunesFileSharing") private var itunesFileSharing = false
     @AppStorage("signing.options.proMotion") private var proMotion = false
@@ -185,6 +188,38 @@ struct SigningView: View {
                 TextField("版本号（留空则保持原样）", text: $customVersion)
             }
 
+            Section("Tweak / Dylib 注入") {
+                Toggle("同时注入到 App 扩展", isOn: $injectIntoExtensions)
+                if injectionURLs.isEmpty {
+                    Text("尚未添加动态库。导入兼容当前设备架构的 .dylib 后，签名时会自动注入并重新签名。")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(injectionURLs, id: \.absoluteString) { url in
+                        HStack(spacing: 10) {
+                            Image(systemName: "puzzlepiece.extension")
+                                .foregroundStyle(.secondary)
+                            Text(url.lastPathComponent)
+                                .lineLimit(1)
+                            Spacer()
+                            Button(role: .destructive) {
+                                SigningService.removeInjection(url)
+                                injectionURLs = SigningService.loadInjections()
+                            } label: {
+                                Image(systemName: "trash")
+                            }
+                            .buttonStyle(.borderless)
+                        }
+                    }
+                }
+                Button {
+                    importingDylibs = true
+                } label: {
+                    Label("导入 Dylib", systemImage: "plus.circle")
+                }
+                .disabled(isSigning)
+            }
+
             Section("高级签名配置") {
                 Toggle("文件共享 / 文档浏览", isOn: $fileSharing)
                 Toggle("iTunes 文件共享", isOn: $itunesFileSharing)
@@ -250,6 +285,13 @@ struct SigningView: View {
             allowsMultipleSelection: false
         ) { result in
             handleIPASelection(result)
+        }
+        .fileImporter(
+            isPresented: $importingDylibs,
+            allowedContentTypes: [UTType(filenameExtension: "dylib") ?? .data],
+            allowsMultipleSelection: true
+        ) { result in
+            handleDylibSelection(result)
         }
         .sheet(isPresented: $showingSignedInstall) {
             if let signedIPAURL, let signedApp {
@@ -408,6 +450,22 @@ struct SigningView: View {
         pendingProfileURL = nil
     }
 
+    private func handleDylibSelection(_ result: Result<[URL], Error>) {
+        switch result {
+        case .failure(let error):
+            errorMessage = error.localizedDescription
+        case .success(let urls):
+            do {
+                for url in urls {
+                    _ = try SigningService.importDylib(from: url)
+                }
+                injectionURLs = SigningService.loadInjections()
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+
     private func handleIPASelection(_ result: Result<[URL], Error>) {
         switch result {
         case .failure(let error):
@@ -438,6 +496,8 @@ struct SigningView: View {
         let bundleID = customBundleID.trimmingCharacters(in: .whitespacesAndNewlines)
         let appName = customAppName.trimmingCharacters(in: .whitespacesAndNewlines)
         let version = customVersion.trimmingCharacters(in: .whitespacesAndNewlines)
+        let dylibsToInject = injectionURLs
+        let shouldInjectIntoExtensions = injectIntoExtensions
         let signingOptions = SigningOptions(
             fileSharing: fileSharing,
             itunesFileSharing: itunesFileSharing,
@@ -460,7 +520,9 @@ struct SigningView: View {
                         customIdentifier: bundleID,
                         customName: appName,
                         customVersion: version,
-                        options: signingOptions
+                        options: signingOptions,
+                        injectionURLs: dylibsToInject,
+                        injectIntoExtensions: shouldInjectIntoExtensions
                     )
                 }.value
                 signedIPAURL = output
