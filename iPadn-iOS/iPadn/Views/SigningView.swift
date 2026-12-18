@@ -281,7 +281,7 @@ struct SigningView: View {
                     }
                 }
 
-                Section("签名默认配置") {
+                Section("应用信息") {
                     TextField("应用名称（留空则保持原样）", text: $customAppName)
                     TextField("Bundle ID（留空则保持原样）", text: $customBundleID)
                         .textInputAutocapitalization(.never)
@@ -289,6 +289,12 @@ struct SigningView: View {
                     TextField("版本号（留空则保持原样）", text: $customVersion)
                 }
     
+                    NavigationLink {
+                        FeatherSigningOptionsView()
+                    } label: {
+                        Label("签名默认配置", systemImage: "slider.horizontal.3")
+                    }
+
                 Section("Tweak / Dylib 注入") {
                     Toggle("同时注入到 App 扩展", isOn: $injectIntoExtensions)
                     if injectionURLs.isEmpty {
@@ -577,15 +583,25 @@ struct SigningView: View {
         let version = customVersion.trimmingCharacters(in: .whitespacesAndNewlines)
         let dylibsToInject = injectionURLs
         let shouldInjectIntoExtensions = injectIntoExtensions
+        let featherDefaults = FeatherSigningOptionsManager.shared.options
+        let effectiveBundleID = bundleID.isEmpty ? (featherDefaults.appIdentifier ?? "") : bundleID
+        let effectiveAppName = appName.isEmpty ? (featherDefaults.appName ?? "") : appName
+        let effectiveVersion = version.isEmpty ? (featherDefaults.appVersion ?? "") : version
+        let featherAppearance: SigningAppearance = switch featherDefaults.appAppearance {
+        case .default: .system
+        case .light: .light
+        case .dark: .dark
+        }
         let signingOptions = SigningOptions(
-            fileSharing: fileSharing,
-            itunesFileSharing: itunesFileSharing,
-            proMotion: proMotion,
-            gameMode: gameMode,
-            iPadFullscreen: iPadFullscreen,
-            removeURLSchemes: removeURLSchemes,
+            fileSharing: fileSharing || featherDefaults.fileSharing,
+            itunesFileSharing: itunesFileSharing || featherDefaults.itunesFileSharing,
+            proMotion: proMotion || featherDefaults.proMotion,
+            gameMode: gameMode || featherDefaults.gameMode,
+            iPadFullscreen: iPadFullscreen || featherDefaults.ipadFullscreen,
+            removeURLSchemes: removeURLSchemes || featherDefaults.removeURLScheme,
             removeSupportedDevices: removeSupportedDevices,
-            appearance: SigningAppearance(rawValue: appearanceRaw) ?? .system
+            appearance: SigningAppearance(rawValue: appearanceRaw) == .system ? featherAppearance : (SigningAppearance(rawValue: appearanceRaw) ?? .system),
+            minimumOSVersion: featherDefaults.minimumAppRequirement == .default ? nil : featherDefaults.minimumAppRequirement.rawValue
         )
         isSigning = true
         signedIPAURL = nil
@@ -596,12 +612,12 @@ struct SigningView: View {
                         at: source,
                         with: certificate,
                         password: password,
-                        customIdentifier: bundleID,
-                        customName: appName,
-                        customVersion: version,
+                        customIdentifier: effectiveBundleID,
+                        customName: effectiveAppName,
+                        customVersion: effectiveVersion,
                         options: signingOptions,
                         injectionURLs: dylibsToInject,
-                        injectIntoExtensions: shouldInjectIntoExtensions
+                        injectIntoExtensions: shouldInjectIntoExtensions || featherDefaults.injectIntoExtensions
                     )
                 }.value
                 signedIPAURL = output
@@ -646,5 +662,319 @@ struct SigningHomeView: View {
         }
         .navigationTitle("签名")
         .navigationBarTitleDisplayMode(.large)
+    }
+}
+//
+//  FeatherSigningFeatherSigningOptionsManager.swift
+//  Feather
+//
+//  Created by samara on 15.04.2025.
+//
+
+import Foundation
+import SwiftUI
+
+// MARK: - FeatherSigningFeatherSigningOptionsManager
+class FeatherSigningFeatherSigningOptionsManager: ObservableObject {
+	static let shared = FeatherSigningFeatherSigningOptionsManager()
+	
+	private let _key = "ipadn.feather.signing_options"
+	
+	@Published var options: FeatherSigningOptions {
+		didSet {
+			saveFeatherSigningOptions()
+		}
+	}
+	
+	init() {
+		let defaults = FeatherSigningOptions.defaultFeatherSigningOptions
+		
+		if let data = UserDefaults.standard.data(forKey: _key) {
+			do {
+				let savedDict = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
+				
+				let defaultData = try JSONEncoder().encode(defaults)
+				var mergedDict = try JSONSerialization.jsonObject(with: defaultData) as? [String: Any] ?? [:]
+
+				for (key, value) in savedDict {
+					mergedDict[key] = value
+				}
+				
+				let mergedData = try JSONSerialization.data(withJSONObject: mergedDict)
+				self.options = try JSONDecoder().decode(FeatherSigningOptions.self, from: mergedData)
+				return
+			} catch {
+				print("Failed to decode or merge options, falling back to defaults :/ \(error)")
+			}
+		}
+		
+		self.options = defaults
+		
+		if let encoded = try? JSONEncoder().encode(defaults) {
+			UserDefaults.standard.set(encoded, forKey: _key)
+		}
+	}
+	
+	/// Saves options
+	func saveFeatherSigningOptions() {
+		if let encoded = try? JSONEncoder().encode(options) {
+			UserDefaults.standard.set(encoded, forKey: _key)
+		}
+	}
+}
+
+// MARK: - FeatherSigningOptions
+struct FeatherSigningOptions: Codable, Equatable {
+	
+	// MARK: Pre Modifications
+	
+	/// App name
+	var appName: String?
+	/// App version
+	var appVersion: String?
+	/// App bundle identifer
+	var appIdentifier: String?
+	/// App entitlements
+	var appEntitlementsFile: URL?
+	/// App apparence (i.e. Light/Dark/Default)
+	var appAppearance: AppAppearance
+	/// App minimum iOS requirement (i.e. iOS 11.0)
+	var minimumAppRequirement: MinimumAppRequirement
+	/// Signing options
+	var signingOption: SigningOption
+	
+	// MARK: FeatherSigningOptions
+	
+	/// Inject path (i.e. `@rpath`)
+	var injectPath: InjectPath
+	/// Inject folder (i.e. `Frameworks/`)
+	var injectFolder: InjectFolder
+	/// Random string appended to the app identifier
+	var ppqString: String
+	/// Basic protection against PPQ
+	var ppqProtection: Bool
+	/// (Better) protection against PPQ
+	var dynamicProtection: Bool
+	/// App identifiers list which matches and replaces
+	var identifiers: [String: String]
+	/// App name list which matches and replaces
+	var displayNames: [String: String]
+	/// Array of files (`.dylib`, `.deb` ) to extract and inject
+	var injectionFiles: [URL]
+	/// Mach-o load paths to remove (i.e. `@executable_path/demo1.dylib`)
+	var disInjectionFiles: [String]
+	/// App files to remove from (i.e. `Frameworks/CydiaSubstrate.framework`)
+	var removeFiles: [String]
+	/// If app should have filesharing forcefully enabled
+	var fileSharing: Bool
+	/// If app should have iTunes filesharing forcefully enabled
+	var itunesFileSharing: Bool
+	/// If app should have Pro Motion enabled (may not be needed)
+	var proMotion: Bool
+	/// If app should have Game Mode enabled
+	var gameMode: Bool
+	/// If app should use fullscreen (iPad mainly)
+	var ipadFullscreen: Bool
+	/// If app shouldn't have URL Schemes
+	var removeURLScheme: Bool
+	/// If app should not include a `embedded.mobileprovision` (useful for JB detection)
+	var removeProvisioning: Bool
+	/// Forcefully rename string files for App name
+	var changeLanguageFilesForCustomDisplayName: Bool
+	/// If tweaks should be injected into all app extensions (PlugIns and Extensions)
+	var injectIntoExtensions: Bool
+	/// If app should merge entitlements with the binary.
+	var mergeEntitlements: Bool
+
+	// MARK: Experiments
+	
+	/// Modifies app to support liquid glass
+	var experiment_supportLiquidGlass: Bool
+	/// Modifies app to disable liquid glass
+	var experiment_disableLiquidGlass: Bool
+	/// Modifies application to use ElleKit instead of CydiaSubstrate
+	var experiment_replaceSubstrateWithEllekit: Bool
+	
+	// MARK: Post Modifications
+	
+	var post_installAppAfterSigned: Bool
+	/// This will delete your imported application after signing, to save on using unneeded space.
+	var post_deleteAppAfterSigned: Bool
+	
+	// MARK: - Defaults
+	static let defaultFeatherSigningOptions = FeatherSigningOptions(
+		
+		// MARK: Pre Modifications
+		
+		appAppearance: .default,
+		minimumAppRequirement: .default,
+		signingOption: .default,
+		
+		// MARK: FeatherSigningOptions
+		
+		injectPath: .executable_path,
+		injectFolder: .frameworks,
+		ppqString: randomString(),
+		ppqProtection: false,
+		dynamicProtection: false,
+		identifiers: [:],
+		displayNames: [:],
+		injectionFiles: [],
+		disInjectionFiles: [],
+		removeFiles: [],
+		fileSharing: false,
+		itunesFileSharing: false,
+		proMotion: false,
+		gameMode: false,
+		ipadFullscreen: false,
+		removeURLScheme: false,
+		removeProvisioning: false,
+		changeLanguageFilesForCustomDisplayName: false,
+		injectIntoExtensions: false,
+		mergeEntitlements: false,
+		
+		// MARK: Experiments
+		
+		experiment_supportLiquidGlass: false,
+		experiment_disableLiquidGlass: false,
+		experiment_replaceSubstrateWithEllekit: false,
+		
+		// MARK: Post Modifications
+		
+		post_installAppAfterSigned: false,
+		post_deleteAppAfterSigned: false
+	)
+	
+	// MARK: duplicate values are not recommended!
+
+	enum AppAppearance: String, Codable, CaseIterable, FeatherLocalizedDescribable {
+		case `default`
+		case light = "Light"
+		case dark = "Dark"
+
+		var localizedDescription: String {
+			switch self {
+			case .default: "默认"
+			case .light: "浅色"
+			case .dark: "深色"
+			}
+		}
+	}
+
+	enum MinimumAppRequirement: String, Codable, CaseIterable, FeatherLocalizedDescribable {
+		case `default`
+		case v16 = "16.0"
+		case v15 = "15.0"
+		case v14 = "14.0"
+		case v13 = "13.0"
+		case v12 = "12.0"
+
+		var localizedDescription: String {
+			switch self {
+			case .default: "默认"
+			case .v16: "16.0"
+			case .v15: "15.0"
+			case .v14: "14.0"
+			case .v13: "13.0"
+			case .v12: "12.0"
+			}
+		}
+	}
+	
+	enum SigningOption: String, Codable, CaseIterable, FeatherLocalizedDescribable {
+		case `default`
+		case onlyModify
+//		case adhoc
+
+		var localizedDescription: String {
+			switch self {
+			case .default: "默认"
+			case .onlyModify: "仅修改"
+//			case .adhoc: .localized("Ad-hoc")
+			}
+		}
+	}
+	
+	enum InjectPath: String, Codable, CaseIterable, FeatherLocalizedDescribable {
+		case executable_path = "@executable_path"
+		case rpath = "@rpath"
+	}
+	
+	enum InjectFolder: String, Codable, CaseIterable, FeatherLocalizedDescribable {
+		case root = "/"
+		case frameworks = "/Frameworks/"
+	}
+	
+	/// Default random value for `ppqString`
+	static func randomString() -> String {
+		String((0..<6).compactMap { _ in UUID().uuidString.randomElement() })
+	}
+}
+
+// MARK: - FeatherLocalizedDescribable
+
+protocol FeatherLocalizedDescribable {
+	var localizedDescription: String { get }
+}
+
+extension FeatherLocalizedDescribable where Self: RawRepresentable, RawValue == String {
+	var localizedDescription: String {
+		let localized = NSLocalizedString(self.rawValue, comment: "")
+		return localized == self.rawValue ? self.rawValue : localized
+	}
+}
+
+
+
+// Feather's persistent signing defaults model, adapted from OptionsManager.swift.
+// Copyright (C) Feather contributors. Used with authorization under the applicable
+// GPL-3.0 licensing grant. Original: https://github.com/claration/Feather.
+struct FeatherSigningOptionsView: View {
+    @StateObject private var manager = FeatherSigningOptionsManager.shared
+
+    var body: some View {
+        Form {
+            Section("应用默认信息") {
+                TextField("默认应用名称", text: Binding(
+                    get: { manager.options.appName ?? "" },
+                    set: { manager.options.appName = $0.isEmpty ? nil : $0 }
+                ))
+                TextField("默认 Bundle ID", text: Binding(
+                    get: { manager.options.appIdentifier ?? "" },
+                    set: { manager.options.appIdentifier = $0.isEmpty ? nil : $0 }
+                ))
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                TextField("默认版本号", text: Binding(
+                    get: { manager.options.appVersion ?? "" },
+                    set: { manager.options.appVersion = $0.isEmpty ? nil : $0 }
+                ))
+            }
+
+            Section("通用") {
+                Picker("应用外观", selection: $manager.options.appAppearance) {
+                    ForEach(FeatherSigningOptions.AppAppearance.allCases, id: \.self) {
+                        Text($0.localizedDescription).tag($0)
+                    }
+                }
+                Picker("最低系统版本", selection: $manager.options.minimumAppRequirement) {
+                    ForEach(FeatherSigningOptions.MinimumAppRequirement.allCases, id: \.self) {
+                        Text($0.localizedDescription).tag($0)
+                    }
+                }
+            }
+
+            Section("应用功能") {
+                Toggle("文件共享 / 文档浏览", isOn: $manager.options.fileSharing)
+                Toggle("iTunes 文件共享", isOn: $manager.options.itunesFileSharing)
+                Toggle("启用 ProMotion", isOn: $manager.options.proMotion)
+                Toggle("启用游戏模式", isOn: $manager.options.gameMode)
+                Toggle("iPad 强制全屏", isOn: $manager.options.ipadFullscreen)
+                Toggle("移除 URL Scheme", isOn: $manager.options.removeURLScheme)
+                Toggle("同时注入 App 扩展", isOn: $manager.options.injectIntoExtensions)
+            }
+        }
+        .navigationTitle("签名默认配置")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
