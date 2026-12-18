@@ -1,7 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-private enum SigningWorkspace: Equatable {
+enum SigningWorkspace: Equatable {
     case dashboard
     case certificates
     case signing
@@ -56,7 +56,7 @@ struct SigningView: View {
     @AppStorage("signing.options.removeSupportedDevices") private var removeSupportedDevices = false
     @AppStorage("signing.options.appearance") private var appearanceRaw = SigningAppearance.system.rawValue
 
-    fileprivate init(workspace: SigningWorkspace = .dashboard) {
+    init(workspace: SigningWorkspace = .dashboard) {
         _workspace = State(initialValue: workspace)
     }
 
