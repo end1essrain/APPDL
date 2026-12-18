@@ -665,7 +665,7 @@ struct SigningHomeView: View {
     }
 }
 //
-//  FeatherSigningFeatherSigningOptionsManager.swift
+//  FeatherSigningOptionsManager.swift
 //  Feather
 //
 //  Created by samara on 15.04.2025.
@@ -674,9 +674,9 @@ struct SigningHomeView: View {
 import Foundation
 import SwiftUI
 
-// MARK: - FeatherSigningFeatherSigningOptionsManager
-class FeatherSigningFeatherSigningOptionsManager: ObservableObject {
-	static let shared = FeatherSigningFeatherSigningOptionsManager()
+// MARK: - FeatherSigningOptionsManager
+class FeatherSigningOptionsManager: ObservableObject {
+	static let shared = FeatherSigningOptionsManager()
 	
 	private let _key = "ipadn.feather.signing_options"
 	
