@@ -276,9 +276,10 @@ final class InteractionTests: XCTestCase {
         XCTAssertTrue(settings.waitForExistence(timeout: 5)); settings.tap()
         // The installation help row was intentionally removed; choose the local-certificate
         // method directly from the installation-method segmented picker.
-        let certificateMode = app.buttons["安装方式·证书"]
-        if !certificateMode.waitForExistence(timeout: 5) { print(app.debugDescription) }
-        XCTAssertTrue(certificateMode.exists)
+        let methodPicker = app.segmentedControls["installation.method"]
+        XCTAssertTrue(methodPicker.waitForExistence(timeout: 5))
+        let certificateMode = methodPicker.buttons["本机证书"]
+        XCTAssertTrue(certificateMode.waitForExistence(timeout: 5))
         certificateMode.tap()
         XCTAssertTrue(app.buttons["installation.certificate"].waitForExistence(timeout: 5))
         attach("18-installation-settings", app: app)
