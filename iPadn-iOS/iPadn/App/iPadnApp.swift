@@ -42,7 +42,11 @@ enum AppContainer {
             }
             store.settings.appearance = ProcessInfo.processInfo.arguments.contains("--dark") ? "dark" : "light"
             if ProcessInfo.processInfo.arguments.contains("--downloads") { store.selectTab(.downloads) }
-            if ProcessInfo.processInfo.arguments.contains("--accounts") { store.prepareAccountPreview(); store.selectTab(.accounts) }
+            if ProcessInfo.processInfo.arguments.contains("--accounts") {
+                store.prepareAccountPreview()
+                store.selectTab(.accounts)
+                store.accountNav.setRoutes([.accountManagement])
+            }
             if ProcessInfo.processInfo.arguments.contains("--purchased") { store.prepareAccountPreview(); store.selectTab(.purchased) }
             if ProcessInfo.processInfo.arguments.contains("--archive") { store.prepareArchivePreview() }
             if ProcessInfo.processInfo.arguments.contains("--notice-preview") { store.infoMessage = "已复制到剪贴板" }
