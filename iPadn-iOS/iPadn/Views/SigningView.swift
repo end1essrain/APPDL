@@ -261,7 +261,27 @@ struct SigningView: View {
             }
                 }
                 if workspace == .configuration {
-                Section("签名选项") {
+                Section("签名基础设置") {
+                    NavigationLink {
+                        SigningView(workspace: .certificates)
+                    } label: {
+                        Label("证书", systemImage: "person.text.rectangle")
+                    }
+                    NavigationLink {
+                        SigningSourcesView { url in
+                            selectedIPAPath = url.path
+                        }
+                    } label: {
+                        Label("软件源", systemImage: "shippingbox")
+                    }
+                    NavigationLink {
+                        InstallationSettingsView()
+                    } label: {
+                        Label("安装类型", systemImage: "arrow.down.app")
+                    }
+                }
+
+                Section("签名默认配置") {
                     TextField("应用名称（留空则保持原样）", text: $customAppName)
                     TextField("Bundle ID（留空则保持原样）", text: $customBundleID)
                         .textInputAutocapitalization(.never)
@@ -591,5 +611,40 @@ struct SigningView: View {
             }
             isSigning = false
         }
+    }
+}
+
+// Feather Library UI adaptation.
+// Copyright (C) Feather contributors. Used with authorization under the applicable
+// GPL-3.0 licensing grant; original project: https://github.com/claration/Feather.
+struct SigningHomeView: View {
+    @State private var selectedCategory = 0
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Picker("签名分类", selection: $selectedCategory) {
+                Text("未签名").tag(0)
+                Text("已签名").tag(1)
+                Text("配置").tag(2)
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .accessibilityIdentifier("signing.categoryPicker")
+
+            Group {
+                switch selectedCategory {
+                case 0:
+                    SigningLibraryView(mode: .unsigned) { _ in }
+                case 1:
+                    SigningLibraryView(mode: .signed) { _ in }
+                default:
+                    SigningView(workspace: .configuration)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .navigationTitle("签名")
+        .navigationBarTitleDisplayMode(.large)
     }
 }
