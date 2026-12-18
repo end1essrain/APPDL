@@ -155,6 +155,7 @@ enum AccountRoute: Hashable, Codable {
     case installedApps
     case wifiTransfer
     case testFlight
+    case accountManagement
     case settings(SettingsView.Page)
     case searchRegions
     case installation
@@ -293,9 +294,9 @@ final class ToolStore: ObservableObject {
     let tabs = TabState()
     let accountNav = AccountNavigation()
     var tabOrder: [TabID] {
-        var order: [TabID] = [.search, .downloads]
+        var order: [TabID] = [.signing]
         if settings.proMode { order.append(.packages) }
-        order.append(contentsOf: [.signing, .purchased, .accounts])
+        order.append(contentsOf: [.downloads, .search, .accounts])
         return order
     }
     func selectTab(_ id: TabID) {
