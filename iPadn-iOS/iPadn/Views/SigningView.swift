@@ -93,6 +93,27 @@ struct SigningView: View {
                 Text("证书文件和 P12 密码保存在本机；不会上传到服务器。")
             }
 
+            Section("资源库与软件源") {
+                NavigationLink {
+                    SigningSourcesView { url in
+                        do {
+                            let app = try PackageService.inspect(url)
+                            selectedIPAURL = url
+                            selectedApp = app
+                            customBundleID = app.bundleID
+                            customAppName = app.name
+                            customVersion = app.version
+                            signedIPAURL = nil
+                            signedApp = nil
+                        } catch {
+                            errorMessage = error.localizedDescription
+                        }
+                    }
+                } label: {
+                    Label("软件源", systemImage: "shippingbox")
+                }
+            }
+
             Section("待签名 IPA") {
                 if let app = selectedApp {
                     HStack(spacing: 12) {
