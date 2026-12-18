@@ -26,6 +26,14 @@ struct SigningView: View {
     @State private var showingRenameCertificate = false
     @State private var renamingCertificateID: String?
     @State private var certificateNewName = ""
+    @AppStorage("signing.options.fileSharing") private var fileSharing = false
+    @AppStorage("signing.options.itunesFileSharing") private var itunesFileSharing = false
+    @AppStorage("signing.options.proMotion") private var proMotion = false
+    @AppStorage("signing.options.gameMode") private var gameMode = false
+    @AppStorage("signing.options.iPadFullscreen") private var iPadFullscreen = false
+    @AppStorage("signing.options.removeURLSchemes") private var removeURLSchemes = false
+    @AppStorage("signing.options.removeSupportedDevices") private var removeSupportedDevices = false
+    @AppStorage("signing.options.appearance") private var appearanceRaw = SigningAppearance.system.rawValue
 
     private var selectedCertificate: SigningCertificate? {
         certificates.first { $0.id == selectedCertificateID } ?? certificates.first
@@ -175,6 +183,21 @@ struct SigningView: View {
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                 TextField("版本号（留空则保持原样）", text: $customVersion)
+            }
+
+            Section("高级签名配置") {
+                Toggle("文件共享 / 文档浏览", isOn: $fileSharing)
+                Toggle("iTunes 文件共享", isOn: $itunesFileSharing)
+                Toggle("iPad 强制全屏", isOn: $iPadFullscreen)
+                Toggle("启用 ProMotion", isOn: $proMotion)
+                Toggle("启用游戏模式支持", isOn: $gameMode)
+                Toggle("移除 URL Scheme", isOn: $removeURLSchemes)
+                Toggle("移除设备型号限制", isOn: $removeSupportedDevices)
+                Picker("应用外观", selection: $appearanceRaw) {
+                    ForEach(SigningAppearance.allCases) { appearance in
+                        Text(appearance.title).tag(appearance.rawValue)
+                    }
+                }
             }
 
             Section {
@@ -426,7 +449,17 @@ struct SigningView: View {
                         password: password,
                         customIdentifier: bundleID,
                         customName: appName,
-                        customVersion: version
+                        customVersion: version,
+                        options: SigningOptions(
+                            fileSharing: fileSharing,
+                            itunesFileSharing: itunesFileSharing,
+                            proMotion: proMotion,
+                            gameMode: gameMode,
+                            iPadFullscreen: iPadFullscreen,
+                            removeURLSchemes: removeURLSchemes,
+                            removeSupportedDevices: removeSupportedDevices,
+                            appearance: SigningAppearance(rawValue: appearanceRaw) ?? .system
+                        )
                     )
                 }.value
                 signedIPAURL = output
