@@ -139,7 +139,7 @@ struct SigningView: View {
                             .frame(maxWidth: .infinity)
                     }
                     .font(.headline)
-                    .disabled(selectedIPAURL == nil || selectedCertificate == nil || selectedCertificate?.isExpired == true || certificatePassword.isEmpty)
+                    .disabled(selectedIPAURL == nil || selectedCertificate == nil || selectedCertificate?.isExpired == true)
                     .accessibilityIdentifier("signing.start")
                 }
             }
@@ -211,7 +211,7 @@ struct SigningView: View {
                         Button("导入") {
                             importCertificate()
                         }
-                        .disabled(certificatePassword.isEmpty || pendingP12URL == nil || pendingProfileURL == nil)
+                        .disabled(pendingP12URL == nil || pendingProfileURL == nil)
                     }
                 }
             }
