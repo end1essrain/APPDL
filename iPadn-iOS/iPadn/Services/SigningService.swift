@@ -116,7 +116,7 @@ enum SigningService {
     private static func isMachOFile(at url: URL) -> Bool {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return false }
         defer { try? handle.close() }
-        guard let header = try? handle.read(upToCount: 4), let header else { return false }
+        guard let header = try? handle.read(upToCount: 4) else { return false }
         return isMachOHeader(header)
     }
 
