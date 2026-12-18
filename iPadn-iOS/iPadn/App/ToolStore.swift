@@ -156,6 +156,7 @@ enum AccountRoute: Hashable, Codable {
     case wifiTransfer
     case testFlight
     case accountManagement
+    case purchased
     case settings(SettingsView.Page)
     case searchRegions
     case installation
