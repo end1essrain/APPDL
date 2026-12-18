@@ -297,7 +297,7 @@ struct RootView: View {
     private let searchDestination = Destination(id: .search, title: "搜索", symbol: "magnifyingglass", kind: .tabSearch)
     private let downloadsDestination = Destination(id: .downloads, title: "下载", symbol: "arrow.down.circle.fill", kind: .tabDownloads)
     private let packagesDestination = Destination(id: .packages, title: "应用包", symbol: "shippingbox.fill", kind: .tabPackages)
-    private let signingDestination = Destination(id: .signing, title: "签名", symbol: "pencil.and.outline", kind: .tabSigning)
+    private let signingDestination = Destination(id: .signing, title: "签名", symbol: "checkmark.seal.fill", kind: .tabSigning)
     private let accountsDestination = Destination(id: .accounts, title: "设置", symbol: "gearshape.fill", kind: .tabAccount)
 
     /// The bottom bar follows the requested fixed order; 应用包 remains visible even when Pro Mode is off.
@@ -618,6 +618,8 @@ private struct AccountNavigationDestinationsModifier: ViewModifier {
                     LoginView()
                 case .accountManagement:
                     AccountsView()
+                case .purchased:
+                    PurchasedView()
                 case .reauthenticate(let id):
                     LoginView(initialAccountID: id)
                 case .installedApps:
