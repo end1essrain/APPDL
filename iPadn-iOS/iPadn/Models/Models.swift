@@ -450,6 +450,10 @@ struct ToolSettings: Codable, Equatable {
     var versionSourcesSchema = 2
 
     init() { }
+    /// Reads the removed self-update preference only as a legacy migration marker.
+    /// It is deliberately excluded from CodingKeys so it is never written again.
+    private enum LegacyCodingKeys: String, CodingKey { case appUpdateCheck }
+
     private enum CodingKeys: String, CodingKey {
         case store, maxConcurrentDownloads, maxQueuedDownloads, searchLimit, notifications
         case useSignerCache, appearance, plistServer, versionSources, localInstallation, localInstallHost
@@ -501,6 +505,14 @@ struct ToolSettings: Codable, Equatable {
         useSignerCache = try values.decodeIfPresent(Bool.self, forKey: .useSignerCache) ?? useSignerCache
         appearance = try values.decodeIfPresent(String.self, forKey: .appearance) ?? appearance
         if !["system", "light", "dark"].contains(appearance) { appearance = "system" }
+        // Older releases used the presence of appUpdateCheck to identify the
+        // 1.7.0 dark default. Keep reading that legacy key for migration only;
+        // it is no longer part of the saved settings model.
+        let legacyValues = try decoder.container(keyedBy: LegacyCodingKeys.self)
+        let savedAppearanceSchema = try values.decodeIfPresent(Int.self, forKey: .appearanceSchema)
+            ?? (legacyValues.contains(.appUpdateCheck) ? 1 : appearanceSchema)
+        if savedAppearanceSchema < 2, appearance == "dark" { appearance = "system" }
+        appearanceSchema = 2
         plistServer = try values.decodeIfPresent(String.self, forKey: .plistServer) ?? plistServer
         localInstallation = try values.decodeIfPresent(Bool.self, forKey: .localInstallation) ?? plistServer.isEmpty
         localInstallHost = ManifestBuilder.migratedLocalHost(try values.decodeIfPresent(String.self, forKey: .localInstallHost) ?? localInstallHost)
