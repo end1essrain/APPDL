@@ -23,6 +23,9 @@ struct SigningView: View {
     @EnvironmentObject private var manager: DownloadManager
     @State private var isSigning = false
     @State private var errorMessage: String?
+    @State private var showingRenameCertificate = false
+    @State private var renamingCertificateID: String?
+    @State private var certificateNewName = ""
 
     private var selectedCertificate: SigningCertificate? {
         certificates.first { $0.id == selectedCertificateID } ?? certificates.first
@@ -65,16 +68,48 @@ struct SigningView: View {
                                     Text("有效期至：\(certificate.expirationDate.formatted(date: .numeric, time: .omitted))")
                                         .font(.caption)
                                         .foregroundStyle(certificate.isExpired ? .red : .secondary)
+                                    if let appID = certificate.profileApplicationIdentifier {
+                                        Text("App ID：\(appID)")
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                            .lineLimit(1)
+                                    }
+                                    if let deviceCount = certificate.deviceCount, deviceCount > 0 {
+                                        Text("已登记设备：\(deviceCount)")
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                    }
                                 }
                                 Spacer()
-                                if certificate.isExpired {
-                                    Text("已过期").font(.caption).foregroundStyle(.red)
+                                VStack(alignment: .trailing, spacing: 4) {
+                                    if certificate.isDefault == true {
+                                        Text("默认").font(.caption2.weight(.semibold)).foregroundStyle(.tint)
+                                    }
+                                    if certificate.isExpired {
+                                        Text("已过期").font(.caption).foregroundStyle(.red)
+                                    } else if certificate.daysUntilExpiration <= 30 {
+                                        Text("即将过期").font(.caption).foregroundStyle(.orange)
+                                    }
                                 }
                             }
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .contextMenu {
+                            Button("设为默认证书", systemImage: "star") {
+                                do {
+                                    try SigningService.setDefaultCertificate(certificate)
+                                    selectedCertificateID = certificate.id
+                                    reloadCertificates()
+                                } catch {
+                                    errorMessage = error.localizedDescription
+                                }
+                            }
+                            Button("重命名", systemImage: "pencil") {
+                                renamingCertificateID = certificate.id
+                                certificateNewName = certificate.name
+                                showingRenameCertificate = true
+                            }
                             Button("删除证书", systemImage: "trash", role: .destructive) {
                                 SigningService.deleteCertificate(certificate)
                                 reloadCertificates()
@@ -243,6 +278,37 @@ struct SigningView: View {
         } message: {
             Text(errorMessage ?? "")
         }
+        .sheet(isPresented: $showingRenameCertificate) {
+            NavigationStack {
+                Form {
+                    Section("证书名称") {
+                        TextField("输入便于识别的名称", text: $certificateNewName)
+                    }
+                }
+                .navigationTitle("重命名证书")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("取消") { showingRenameCertificate = false }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("保存") {
+                            if let id = renamingCertificateID,
+                               let certificate = certificates.first(where: { $0.id == id }) {
+                                do {
+                                    try SigningService.renameCertificate(certificate, to: certificateNewName)
+                                    reloadCertificates()
+                                } catch {
+                                    errorMessage = error.localizedDescription
+                                }
+                            }
+                            showingRenameCertificate = false
+                        }
+                        .disabled(certificateNewName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                }
+            }
+        }
         .onAppear(perform: reloadCertificates)
         .onChange(of: selectedCertificateID) { newValue in
             if let newValue { certificatePassword = SigningService.password(for: newValue) ?? "" }
@@ -267,7 +333,7 @@ struct SigningView: View {
     private func reloadCertificates() {
         certificates = SigningService.loadCertificates()
         if selectedCertificateID == nil || !certificates.contains(where: { $0.id == selectedCertificateID }) {
-            selectedCertificateID = certificates.first?.id
+            selectedCertificateID = certificates.first(where: { $0.isDefault == true })?.id ?? certificates.first?.id
         }
         if let selectedCertificateID {
             certificatePassword = SigningService.password(for: selectedCertificateID) ?? ""
