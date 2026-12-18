@@ -35,7 +35,7 @@ final class InteractionTests: XCTestCase {
             return element.isHittable && frame.minY > 110 && frame.maxY < winH - 130
         }
         func openTranslationGroup() {
-            let settings = app.buttons["accounts.settings"]
+            let settings = app.navigationBars.buttons.element(boundBy: 0)
             for _ in 0..<4 { if settings.exists && settings.isHittable { break }; app.swipeUp() }
             XCTAssertTrue(settings.waitForExistence(timeout: 10)); settings.tap()
             XCTAssertFalse(app.buttons["settings.page.translation"].exists, "Translation must not add another settings page")
@@ -293,7 +293,7 @@ final class InteractionTests: XCTestCase {
         let app = Self.launchableApp()
         app.launchArguments = Self.languageArguments + ["--visual-preview", "--accounts", "--system-icon-test"]
         app.launch()
-        let settings = app.buttons["accounts.settings"]
+        let settings = app.navigationBars.buttons.element(boundBy: 0)
         XCTAssertTrue(settings.waitForExistence(timeout: 15))
         settings.tap()
         openSettingsPage("appearance", in: app)
@@ -331,7 +331,7 @@ final class InteractionTests: XCTestCase {
         // confirmation is still on screen.
         app.terminate()
         app.launch()
-        let settingsAgain = app.buttons["accounts.settings"]
+        let settingsAgain = app.navigationBars.buttons.element(boundBy: 0)
         XCTAssertTrue(settingsAgain.waitForExistence(timeout: 15))
         settingsAgain.tap()
         openSettingsPage("appearance", in: app)
@@ -360,7 +360,7 @@ final class InteractionTests: XCTestCase {
         let app = Self.launchableApp()
         app.launchArguments = Self.languageArguments + ["--visual-preview", "--accounts"]
         app.launch()
-        let settings = app.buttons["accounts.settings"]
+        let settings = app.navigationBars.buttons.element(boundBy: 0)
         XCTAssertTrue(settings.waitForExistence(timeout: 10)); settings.tap()
         openSettingsPage("appearance", in: app)
         let dimensional = app.buttons["settings.icon.dimensional"]
@@ -611,7 +611,7 @@ final class InteractionTests: XCTestCase {
         XCTAssertTrue(app.buttons["confirmation.cancel"].waitForExistence(timeout: 5))
         app.buttons["confirmation.cancel"].tap()
         XCTAssertTrue(account.waitForExistence(timeout: 5))
-        app.buttons["accounts.settings"].tap()
+        app.navigationBars.buttons.element(boundBy: 0).tap()
         openSettingsPage("sources", in: app)
         let source = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "settings.source.")).firstMatch
         for _ in 0..<8 where !source.isHittable { app.swipeUp() }
@@ -850,7 +850,7 @@ final class InteractionTests: XCTestCase {
         let app = Self.launchableApp()
         app.launchArguments = Self.languageArguments + ["--visual-preview", "--accounts"]
         app.launch()
-        let settings = app.buttons["accounts.settings"]
+        let settings = app.navigationBars.buttons.element(boundBy: 0)
         XCTAssertTrue(settings.waitForExistence(timeout: 10)); settings.tap()
         openSettingsPage("downloads", in: app)
         let toggle = app.switches["settings.prioritize-delisted-search"]
@@ -869,7 +869,7 @@ final class InteractionTests: XCTestCase {
         let app = Self.launchableApp()
         app.launchArguments = Self.languageArguments + ["--visual-preview", "--accounts"]
         func openAppearance() {
-            let settings = app.buttons["accounts.settings"]
+            let settings = app.navigationBars.buttons.element(boundBy: 0)
             XCTAssertTrue(settings.waitForExistence(timeout: 10)); settings.tap()
             openSettingsPage("appearance", in: app)
         }
@@ -897,7 +897,7 @@ final class InteractionTests: XCTestCase {
         let app = Self.launchableApp()
         app.launchArguments = Self.languageArguments + ["--visual-preview", "--accounts"]
         func openAppearance() {
-            let settings = app.buttons["accounts.settings"]
+            let settings = app.navigationBars.buttons.element(boundBy: 0)
             XCTAssertTrue(settings.waitForExistence(timeout: 10)); settings.tap()
             openSettingsPage("appearance", in: app)
         }
@@ -945,7 +945,7 @@ final class InteractionTests: XCTestCase {
         XCTAssertFalse(app.buttons["accounts.export-profiles"].exists)
         XCTAssertFalse(app.buttons["accounts.import-profiles"].exists)
 
-        let settings = app.buttons["accounts.settings"]
+        let settings = app.navigationBars.buttons.element(boundBy: 0)
         for _ in 0..<4 { if settings.exists { break }; app.swipeUp() }
         XCTAssertTrue(settings.waitForExistence(timeout: 10))
         settings.tap()
@@ -972,7 +972,7 @@ final class InteractionTests: XCTestCase {
         app.launchArguments = Self.languageArguments + ["--visual-preview", "--accounts"]
         app.launch()
 
-        let settings = app.buttons["accounts.settings"]
+        let settings = app.navigationBars.buttons.element(boundBy: 0)
         _ = app.windows.firstMatch.waitForExistence(timeout: 10)
         for _ in 0..<4 { if settings.exists && settings.isHittable { break }; app.swipeUp() }
         XCTAssertTrue(settings.waitForExistence(timeout: 10))
@@ -1026,7 +1026,7 @@ final class InteractionTests: XCTestCase {
             app.navigationBars.buttons.element(boundBy: 0).tap()
         }
 
-        let settings = app.buttons["accounts.settings"]
+        let settings = app.navigationBars.buttons.element(boundBy: 0)
         for _ in 0..<4 { if settings.exists && settings.isHittable { break }; app.swipeUp() }
         XCTAssertTrue(settings.waitForExistence(timeout: 8))
         settings.tap()
