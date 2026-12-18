@@ -584,6 +584,7 @@ struct SigningView: View {
             let app = try PackageService.inspect(url)
             selectedIPAPath = url.path
             selectedApp = app
+            appIconData = nil
             customBundleID = ""
             customAppName = ""
             customVersion = ""
@@ -679,6 +680,7 @@ struct SigningView: View {
                 let app = try PackageService.inspect(url)
                 selectedIPAPath = url.path
                 selectedApp = app
+                appIconData = nil
                 customBundleID = ""
                 customAppName = ""
                 customVersion = ""
@@ -700,6 +702,7 @@ struct SigningView: View {
         let dylibsToInject = Array(Set(injectionURLs + featherDefaults.injectionFiles))
         let shouldInjectIntoExtensions = injectIntoExtensions
         let iconDataToApply = appIconData
+        let filesToRemove = featherDefaults.removeFiles
         let effectiveBundleID = bundleID.isEmpty ? (featherDefaults.appIdentifier ?? "") : bundleID
         let effectiveAppName = appName.isEmpty ? (featherDefaults.appName ?? "") : appName
         let effectiveVersion = version.isEmpty ? (featherDefaults.appVersion ?? "") : version
@@ -738,7 +741,7 @@ struct SigningView: View {
                         injectionURLs: dylibsToInject,
                         injectIntoExtensions: effectiveInjectIntoExtensions,
                         appIconData: iconDataToApply,
-                        removeFiles: featherDefaults.removeFiles
+                        removeFiles: filesToRemove
                     )
                 }.value
                 signedIPAURL = output
