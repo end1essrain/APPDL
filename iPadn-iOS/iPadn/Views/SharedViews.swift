@@ -297,7 +297,7 @@ struct RootView: View {
     private let searchDestination = Destination(id: .search, title: "搜索", symbol: "magnifyingglass", kind: .tabSearch)
     private let downloadsDestination = Destination(id: .downloads, title: "下载", symbol: "arrow.down.circle.fill", kind: .tabDownloads)
     private let packagesDestination = Destination(id: .packages, title: "应用包", symbol: "shippingbox.fill", kind: .tabPackages)
-    private let signingDestination = Destination(id: .signing, title: "签名", symbol: "signature", kind: .tabPackages)
+    private let signingDestination = Destination(id: .signing, title: "签名", symbol: "signature", kind: .tabSigning)
     private let purchasedDestination = Destination(id: .purchased, title: "已购", symbol: "bag.fill", kind: .tabPurchased)
     private let accountsDestination = Destination(id: .accounts, title: "账号", symbol: "person.crop.circle.fill", kind: .tabAccount)
 
