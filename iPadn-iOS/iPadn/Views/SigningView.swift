@@ -1,7 +1,24 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
+private enum SigningWorkspace {
+    case dashboard
+    case certificates
+    case signing
+    case configuration
+
+    var title: String {
+        switch self {
+        case .dashboard: "签名"
+        case .certificates: "证书"
+        case .signing: "签名"
+        case .configuration: "签名配置"
+        }
+    }
+}
+
 struct SigningView: View {
+    @State private var workspace: SigningWorkspace
     @State private var certificates: [SigningCertificate] = []
     @State private var selectedCertificateID: String?
     @State private var certificatePassword = ""
@@ -38,239 +55,263 @@ struct SigningView: View {
     @AppStorage("signing.options.removeSupportedDevices") private var removeSupportedDevices = false
     @AppStorage("signing.options.appearance") private var appearanceRaw = SigningAppearance.system.rawValue
 
+    init(workspace: SigningWorkspace = .dashboard) {
+        _workspace = State(initialValue: workspace)
+    }
+
     private var selectedCertificate: SigningCertificate? {
         certificates.first { $0.id == selectedCertificateID } ?? certificates.first
     }
 
     var body: some View {
         List {
-            Section {
-                if certificates.isEmpty {
-                    VStack(spacing: 8) {
-                        Image(systemName: "person.text.rectangle")
-                            .font(.largeTitle)
+            if workspace == .dashboard {
+                Section("签名工作区") {
+                    NavigationLink {
+                        SigningLibraryView { url in selectIPAForSigning(url) }
+                    } label: {
+                        Label("资源库", systemImage: "square.stack.3d.up")
+                    }
+                    NavigationLink {
+                        SigningSourcesView { url in selectIPAForSigning(url) }
+                    } label: {
+                        Label("软件源", systemImage: "shippingbox")
+                    }
+                    NavigationLink {
+                        SigningView(workspace: .certificates)
+                    } label: {
+                        Label("证书", systemImage: "person.text.rectangle")
+                    }
+                    NavigationLink {
+                        SigningView(workspace: .signing)
+                    } label: {
+                        Label("签名", systemImage: "checkmark.seal")
+                    }
+                    NavigationLink {
+                        SigningView(workspace: .configuration)
+                    } label: {
+                        Label("签名配置", systemImage: "slider.horizontal.3")
+                    }
+                    NavigationLink {
+                        InstalledAppsView()
+                    } label: {
+                        Label("安装管理", systemImage: "iphone.and.arrow.down")
+                    }
+                }
+            } else {
+                if workspace == .certificates {
+                Section {
+                    if certificates.isEmpty {
+                        VStack(spacing: 8) {
+                            Image(systemName: "person.text.rectangle")
+                                .font(.largeTitle)
+                                .foregroundStyle(.secondary)
+                            Text("尚未导入签名证书").font(.headline)
+                            Text("导入 .p12 证书和对应的 .mobileprovision 描述文件后即可开始签名。")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 18)
+                        .listRowBackground(Color.clear)
+                    } else {
+                        ForEach(certificates) { certificate in
+                            Button {
+                                selectedCertificateID = certificate.id
+                                certificatePassword = SigningService.password(for: certificate.id) ?? ""
+                            } label: {
+                                HStack(spacing: 12) {
+                                    Image(systemName: selectedCertificateID == certificate.id ? "checkmark.circle.fill" : "person.text.rectangle")
+                                        .font(.title2)
+                                        .foregroundStyle(selectedCertificateID == certificate.id ? Color.accentColor : Color.secondary)
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(certificate.name)
+                                            .font(.body.weight(.semibold))
+                                            .foregroundStyle(.primary)
+                                        Text("Team ID：\(certificate.teamIdentifier)")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                        Text("有效期至：\(certificate.expirationDate.formatted(date: .numeric, time: .omitted))")
+                                            .font(.caption)
+                                            .foregroundStyle(certificate.isExpired ? .red : .secondary)
+                                        if let appID = certificate.profileApplicationIdentifier {
+                                            Text("App ID：\(appID)")
+                                                .font(.caption2)
+                                                .foregroundStyle(.secondary)
+                                                .lineLimit(1)
+                                        }
+                                        if let deviceCount = certificate.deviceCount, deviceCount > 0 {
+                                            Text("已登记设备：\(deviceCount)")
+                                                .font(.caption2)
+                                                .foregroundStyle(.secondary)
+                                        }
+                                    }
+                                    Spacer()
+                                    VStack(alignment: .trailing, spacing: 4) {
+                                        if certificate.isDefault == true {
+                                            Text("默认").font(.caption2.weight(.semibold)).foregroundStyle(.tint)
+                                        }
+                                        if certificate.isExpired {
+                                            Text("已过期").font(.caption).foregroundStyle(.red)
+                                        } else if certificate.daysUntilExpiration <= 30 {
+                                            Text("即将过期").font(.caption).foregroundStyle(.orange)
+                                        }
+                                    }
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .contextMenu {
+                                Button("设为默认证书", systemImage: "star") {
+                                    do {
+                                        try SigningService.setDefaultCertificate(certificate)
+                                        selectedCertificateID = certificate.id
+                                        reloadCertificates()
+                                    } catch {
+                                        errorMessage = error.localizedDescription
+                                    }
+                                }
+                                Button("重命名", systemImage: "pencil") {
+                                    renamingCertificateID = certificate.id
+                                    certificateNewName = certificate.name
+                                    showingRenameCertificate = true
+                                }
+                                Button("删除证书", systemImage: "trash", role: .destructive) {
+                                    SigningService.deleteCertificate(certificate)
+                                    reloadCertificates()
+                                }
+                            }
+                        }
+                    }
+    
+                    Button("导入证书", systemImage: "plus") {
+                        importingCertificate = true
+                    }
+                    .accessibilityIdentifier("signing.importCertificate")
+                } header: {
+                    Text("签名证书")
+                } footer: {
+                    Text("证书文件和 P12 密码保存在本机；不会上传到服务器。")
+                }
+                }
+                if workspace == .signing {
+                Section("待签名 IPA") {
+                    if let app = selectedApp {
+                        HStack(spacing: 12) {
+                            Image(systemName: "app.dashed")
+                                .font(.title2)
+                                .foregroundStyle(.secondary)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(app.name).font(.body.weight(.semibold))
+                                Text(app.bundleID).font(.caption).foregroundStyle(.secondary)
+                                Text(app.version).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    } else {
+                        Text("请选择一个 IPA 安装包")
                             .foregroundStyle(.secondary)
-                        Text("尚未导入签名证书").font(.headline)
-                        Text("导入 .p12 证书和对应的 .mobileprovision 描述文件后即可开始签名。")
+                    }
+    
+                    Button("选择 IPA", systemImage: "folder") {
+                        importingIPA = true
+                    }
+                    .accessibilityIdentifier("signing.chooseIPA")
+                }
+                Section {
+                    if isSigning {
+                        HStack(spacing: 10) {
+                            ProgressView()
+                            Text("正在本机解包并签名，请保持应用在前台…")
+                                .font(.subheadline)
+                        }
+                    } else {
+                        Button {
+                            startSigning()
+                        } label: {
+                            Label("开始签名", systemImage: "signature")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .font(.headline)
+                        .disabled(selectedIPAURL == nil || selectedCertificate == nil || selectedCertificate?.isExpired == true)
+                        .accessibilityIdentifier("signing.start")
+                    }
+                }
+    
+                if let signedIPAURL {
+                    Section("签名完成") {
+                        Label(signedIPAURL.lastPathComponent, systemImage: "checkmark.seal.fill")
+                            .foregroundStyle(.primary)
+                        Button {
+                            showingSignedInstall = true
+                        } label: {
+                            Label("安装签名包", systemImage: "arrow.down.app")
+                        }
+                        ShareLink(item: signedIPAURL) {
+                            Label("导出 / 分享签名 IPA", systemImage: "square.and.arrow.up")
+                        }
+                    }
+                }
+            }
+                }
+                if workspace == .configuration {
+                Section("签名选项") {
+                    TextField("应用名称（留空则保持原样）", text: $customAppName)
+                    TextField("Bundle ID（留空则保持原样）", text: $customBundleID)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    TextField("版本号（留空则保持原样）", text: $customVersion)
+                }
+    
+                Section("Tweak / Dylib 注入") {
+                    Toggle("同时注入到 App 扩展", isOn: $injectIntoExtensions)
+                    if injectionURLs.isEmpty {
+                        Text("尚未添加动态库。导入兼容当前设备架构的 .dylib 后，签名时会自动注入并重新签名。")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 18)
-                    .listRowBackground(Color.clear)
-                } else {
-                    ForEach(certificates) { certificate in
-                        Button {
-                            selectedCertificateID = certificate.id
-                            certificatePassword = SigningService.password(for: certificate.id) ?? ""
-                        } label: {
-                            HStack(spacing: 12) {
-                                Image(systemName: selectedCertificateID == certificate.id ? "checkmark.circle.fill" : "person.text.rectangle")
-                                    .font(.title2)
-                                    .foregroundStyle(selectedCertificateID == certificate.id ? Color.accentColor : Color.secondary)
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(certificate.name)
-                                        .font(.body.weight(.semibold))
-                                        .foregroundStyle(.primary)
-                                    Text("Team ID：\(certificate.teamIdentifier)")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                    Text("有效期至：\(certificate.expirationDate.formatted(date: .numeric, time: .omitted))")
-                                        .font(.caption)
-                                        .foregroundStyle(certificate.isExpired ? .red : .secondary)
-                                    if let appID = certificate.profileApplicationIdentifier {
-                                        Text("App ID：\(appID)")
-                                            .font(.caption2)
-                                            .foregroundStyle(.secondary)
-                                            .lineLimit(1)
-                                    }
-                                    if let deviceCount = certificate.deviceCount, deviceCount > 0 {
-                                        Text("已登记设备：\(deviceCount)")
-                                            .font(.caption2)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                }
+                    } else {
+                        ForEach(injectionURLs, id: \.absoluteString) { url in
+                            HStack(spacing: 10) {
+                                Image(systemName: "puzzlepiece.extension")
+                                    .foregroundStyle(.secondary)
+                                Text(url.lastPathComponent)
+                                    .lineLimit(1)
                                 Spacer()
-                                VStack(alignment: .trailing, spacing: 4) {
-                                    if certificate.isDefault == true {
-                                        Text("默认").font(.caption2.weight(.semibold)).foregroundStyle(.tint)
-                                    }
-                                    if certificate.isExpired {
-                                        Text("已过期").font(.caption).foregroundStyle(.red)
-                                    } else if certificate.daysUntilExpiration <= 30 {
-                                        Text("即将过期").font(.caption).foregroundStyle(.orange)
-                                    }
+                                Button(role: .destructive) {
+                                    SigningService.removeInjection(url)
+                                    injectionURLs = SigningService.loadInjections()
+                                } label: {
+                                    Image(systemName: "trash")
                                 }
-                            }
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .contextMenu {
-                            Button("设为默认证书", systemImage: "star") {
-                                do {
-                                    try SigningService.setDefaultCertificate(certificate)
-                                    selectedCertificateID = certificate.id
-                                    reloadCertificates()
-                                } catch {
-                                    errorMessage = error.localizedDescription
-                                }
-                            }
-                            Button("重命名", systemImage: "pencil") {
-                                renamingCertificateID = certificate.id
-                                certificateNewName = certificate.name
-                                showingRenameCertificate = true
-                            }
-                            Button("删除证书", systemImage: "trash", role: .destructive) {
-                                SigningService.deleteCertificate(certificate)
-                                reloadCertificates()
+                                .buttonStyle(.borderless)
                             }
                         }
                     }
-                }
-
-                Button("导入证书", systemImage: "plus") {
-                    importingCertificate = true
-                }
-                .accessibilityIdentifier("signing.importCertificate")
-            } header: {
-                Text("签名证书")
-            } footer: {
-                Text("证书文件和 P12 密码保存在本机；不会上传到服务器。")
-            }
-
-            Section("资源库与软件源") {
-                NavigationLink {
-                    SigningLibraryView { url in
-                        selectIPAForSigning(url)
-                    }
-                } label: {
-                    Label("资源库", systemImage: "square.stack.3d.up")
-                }
-
-                NavigationLink {
-                    SigningSourcesView { url in
-                        selectIPAForSigning(url)
-                    }
-                } label: {
-                    Label("软件源", systemImage: "shippingbox")
-                }
-            }
-
-            Section("待签名 IPA") {
-                if let app = selectedApp {
-                    HStack(spacing: 12) {
-                        Image(systemName: "app.dashed")
-                            .font(.title2)
-                            .foregroundStyle(.secondary)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(app.name).font(.body.weight(.semibold))
-                            Text(app.bundleID).font(.caption).foregroundStyle(.secondary)
-                            Text(app.version).font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
-                } else {
-                    Text("请选择一个 IPA 安装包")
-                        .foregroundStyle(.secondary)
-                }
-
-                Button("选择 IPA", systemImage: "folder") {
-                    importingIPA = true
-                }
-                .accessibilityIdentifier("signing.chooseIPA")
-            }
-
-            Section("签名选项") {
-                TextField("应用名称（留空则保持原样）", text: $customAppName)
-                TextField("Bundle ID（留空则保持原样）", text: $customBundleID)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                TextField("版本号（留空则保持原样）", text: $customVersion)
-            }
-
-            Section("Tweak / Dylib 注入") {
-                Toggle("同时注入到 App 扩展", isOn: $injectIntoExtensions)
-                if injectionURLs.isEmpty {
-                    Text("尚未添加动态库。导入兼容当前设备架构的 .dylib 后，签名时会自动注入并重新签名。")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                } else {
-                    ForEach(injectionURLs, id: \.absoluteString) { url in
-                        HStack(spacing: 10) {
-                            Image(systemName: "puzzlepiece.extension")
-                                .foregroundStyle(.secondary)
-                            Text(url.lastPathComponent)
-                                .lineLimit(1)
-                            Spacer()
-                            Button(role: .destructive) {
-                                SigningService.removeInjection(url)
-                                injectionURLs = SigningService.loadInjections()
-                            } label: {
-                                Image(systemName: "trash")
-                            }
-                            .buttonStyle(.borderless)
-                        }
-                    }
-                }
-                Button {
-                    importingDylibs = true
-                } label: {
-                    Label("导入 Dylib", systemImage: "plus.circle")
-                }
-                .disabled(isSigning)
-            }
-
-            Section("高级签名配置") {
-                Toggle("文件共享 / 文档浏览", isOn: $fileSharing)
-                Toggle("iTunes 文件共享", isOn: $itunesFileSharing)
-                Toggle("iPad 强制全屏", isOn: $iPadFullscreen)
-                Toggle("启用 ProMotion", isOn: $proMotion)
-                Toggle("启用游戏模式支持", isOn: $gameMode)
-                Toggle("移除 URL Scheme", isOn: $removeURLSchemes)
-                Toggle("移除设备型号限制", isOn: $removeSupportedDevices)
-                Picker("应用外观", selection: $appearanceRaw) {
-                    ForEach(SigningAppearance.allCases) { appearance in
-                        Text(appearance.title).tag(appearance.rawValue)
-                    }
-                }
-            }
-
-            Section {
-                if isSigning {
-                    HStack(spacing: 10) {
-                        ProgressView()
-                        Text("正在本机解包并签名，请保持应用在前台…")
-                            .font(.subheadline)
-                    }
-                } else {
                     Button {
-                        startSigning()
+                        importingDylibs = true
                     } label: {
-                        Label("开始签名", systemImage: "signature")
-                            .frame(maxWidth: .infinity)
+                        Label("导入 Dylib", systemImage: "plus.circle")
                     }
-                    .font(.headline)
-                    .disabled(selectedIPAURL == nil || selectedCertificate == nil || selectedCertificate?.isExpired == true)
-                    .accessibilityIdentifier("signing.start")
+                    .disabled(isSigning)
                 }
-            }
-
-            if let signedIPAURL {
-                Section("签名完成") {
-                    Label(signedIPAURL.lastPathComponent, systemImage: "checkmark.seal.fill")
-                        .foregroundStyle(.primary)
-                    Button {
-                        showingSignedInstall = true
-                    } label: {
-                        Label("安装签名包", systemImage: "arrow.down.app")
-                    }
-                    ShareLink(item: signedIPAURL) {
-                        Label("导出 / 分享签名 IPA", systemImage: "square.and.arrow.up")
+    
+                Section("高级签名配置") {
+                    Toggle("文件共享 / 文档浏览", isOn: $fileSharing)
+                    Toggle("iTunes 文件共享", isOn: $itunesFileSharing)
+                    Toggle("iPad 强制全屏", isOn: $iPadFullscreen)
+                    Toggle("启用 ProMotion", isOn: $proMotion)
+                    Toggle("启用游戏模式支持", isOn: $gameMode)
+                    Toggle("移除 URL Scheme", isOn: $removeURLSchemes)
+                    Toggle("移除设备型号限制", isOn: $removeSupportedDevices)
+                    Picker("应用外观", selection: $appearanceRaw) {
+                        ForEach(SigningAppearance.allCases) { appearance in
+                            Text(appearance.title).tag(appearance.rawValue)
+                        }
                     }
                 }
+                }
             }
-        }
-        .navigationTitle("签名")
+        .navigationTitle(workspace.title)
         .navigationBarTitleDisplayMode(.large)
         .fileImporter(
             isPresented: $importingCertificate,
