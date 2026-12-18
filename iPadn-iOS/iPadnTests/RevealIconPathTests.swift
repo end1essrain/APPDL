@@ -63,7 +63,7 @@ final class RevealIconPathTests: XCTestCase {
     }
 
     func testAllNativePathsHaveStableTopologyAndFitTheirViewport() throws {
-        for kind in RevealAnimationKind.allCases {
+        for kind in RevealAnimationKind.assetCases {
             let asset = try XCTUnwrap(RevealAnimationAsset.load(kind))
             XCTAssertTrue(asset.isValid)
             XCTAssertEqual(asset.canvas, [52, 52])
