@@ -1,7 +1,19 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
+enum SigningLibraryMode: Equatable {
+    case unsigned
+    case signed
+
+    var folderName: String { self == .unsigned ? "Library" : "Signed" }
+    var title: String { self == .unsigned ? "未签名" : "已签名" }
+}
+
 struct SigningLibraryView: View {
+    var mode: SigningLibraryMode = .unsigned
+    var onSelectIPA: (URL) -> Void
+    @AppStorage("signing.selectedIPAPath") private var selectedIPAPath = ""
+    @State private var showingSigning = false
     var onSelectIPA: (URL) -> Void
     @State private var files: [URL] = []
     @State private var importing = false
@@ -9,22 +21,24 @@ struct SigningLibraryView: View {
 
     var body: some View {
         List {
-            Section {
-                Button {
-                    importing = true
-                } label: {
-                    Label("导入 IPA 到资源库", systemImage: "plus.circle")
+            if mode == .unsigned {
+                Section {
+                    Button {
+                        importing = true
+                    } label: {
+                        Label("导入 IPA", systemImage: "plus.circle")
+                    }
                 }
             }
 
-            Section("本机 IPA") {
+            Section(mode.title) {
                 if files.isEmpty {
                     VStack(spacing: 8) {
-                        Image(systemName: "square.stack.3d.up")
+                        Image(systemName: mode == .unsigned ? "square.stack.3d.up" : "checkmark.seal")
                             .font(.largeTitle)
                             .foregroundStyle(.secondary)
-                        Text("资源库为空").font(.headline)
-                        Text("导入 IPA，或从软件源下载应用，文件会保存在本机。")
+                        Text(mode == .unsigned ? "资源库为空" : "暂无已签名应用").font(.headline)
+                        Text(mode == .unsigned ? "导入 IPA，或从软件源下载应用，文件会保存在本机。" : "签名完成的应用会显示在这里。")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
@@ -34,23 +48,35 @@ struct SigningLibraryView: View {
                     .listRowBackground(Color.clear)
                 } else {
                     ForEach(files, id: \.absoluteString) { url in
-                        NavigationLink {
-                            SigningLibraryDetailView(url: url, onSelectIPA: onSelectIPA)
-                        } label: {
-                            HStack(spacing: 12) {
-                                Image(systemName: url.deletingLastPathComponent().lastPathComponent == "Signed" ? "checkmark.seal" : "app.dashed")
-                                    .font(.title2)
-                                    .foregroundStyle(.secondary)
-                                    .frame(width: 42, height: 42)
-                                    .background(.quaternary, in: RoundedRectangle(cornerRadius: 9))
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(url.deletingPathExtension().lastPathComponent)
-                                        .font(.headline)
-                                        .lineLimit(1)
-                                    Text(url.deletingLastPathComponent().lastPathComponent == "Signed" ? "已签名 IPA" : "IPA 安装包")
-                                        .font(.caption)
+                        HStack(spacing: 12) {
+                            NavigationLink {
+                                SigningLibraryDetailView(url: url, onSelectIPA: onSelectIPA)
+                            } label: {
+                                HStack(spacing: 12) {
+                                    Image(systemName: mode == .signed ? "checkmark.seal.fill" : "app.dashed")
+                                        .font(.title2)
                                         .foregroundStyle(.secondary)
+                                        .frame(width: 42, height: 42)
+                                        .background(.quaternary, in: RoundedRectangle(cornerRadius: 9))
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(url.deletingPathExtension().lastPathComponent)
+                                            .font(.headline)
+                                            .lineLimit(1)
+                                        Text(mode == .signed ? "已签名应用" : "待签名 IPA")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
                                 }
+                            }
+                            if mode == .unsigned {
+                                Button("签名", systemImage: "signature") {
+                                    selectedIPAPath = url.path
+                                    onSelectIPA(url)
+                                    showingSigning = true
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .controlSize(.small)
+                                .accessibilityIdentifier("signing.library.sign.\(url.lastPathComponent)")
                             }
                         }
                         .contextMenu {
@@ -66,8 +92,11 @@ struct SigningLibraryView: View {
                 }
             }
         }
-        .navigationTitle("资源库")
+        .navigationTitle(mode.title)
         .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(isPresented: $showingSigning) {
+            SigningView(workspace: .signing)
+        }
         .onAppear(perform: reload)
         .fileImporter(
             isPresented: $importing,
@@ -127,6 +156,7 @@ struct SigningLibraryView: View {
             )) ?? []
         }
         .filter { $0.pathExtension.lowercased() == "ipa" }
+        .filter { $0.deletingLastPathComponent().lastPathComponent == mode.folderName }
         .sorted {
             let left = (try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
             let right = (try? $1.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
