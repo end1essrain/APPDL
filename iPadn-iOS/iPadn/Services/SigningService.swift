@@ -493,41 +493,60 @@ enum SigningService {
             }
         }
 
-        // IPA archives normally contain Payload/<App>.app, but do not assume
-        // that the Payload directory entry is present or that the app is its
-        // immediate child. Some valid archives omit explicit directory records
-        // or nest the application bundle under an extra directory.
+        // Discover app bundles from the extracted filesystem, not from ZIP
+        // directory records (many IPA producers omit those records).
+        // Do not require the executable to exist during discovery: some archives
+        // store it as a symlink, and the bundle can still be identified by Info.plist.
         let payload = work.appendingPathComponent("Payload", isDirectory: true)
         let fileManager = FileManager.default
         var applicationCandidates: [URL] = []
 
-        if let enumerator = fileManager.enumerator(
-            at: work,
-            includingPropertiesForKeys: [.isDirectoryKey],
-            options: [.skipsHiddenFiles]
-        ) {
+        func readBundleInfo(_ bundleURL: URL) -> [String: Any]? {
+            let infoURL = bundleURL.appendingPathComponent("Info.plist")
+            guard let data = try? Data(contentsOf: infoURL),
+                  let object = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) else {
+                return nil
+            }
+            return object as? [String: Any]
+        }
+
+        // Search Payload first. Enumerate hidden entries too; app bundle contents
+        // may legitimately include dot-prefixed directories.
+        let searchRoots: [URL] = fileManager.fileExists(atPath: payload.path) ? [payload, work] : [work]
+        var visited = Set<String>()
+        for root in searchRoots {
+            guard let enumerator = fileManager.enumerator(
+                at: root,
+                includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
+                options: []
+            ) else { continue }
             for case let candidate as URL in enumerator {
                 guard candidate.pathExtension.lowercased() == "app" else { continue }
-                let infoURL = candidate.appendingPathComponent("Info.plist")
-                guard let info = NSDictionary(contentsOf: infoURL),
-                      let executableName = info["CFBundleExecutable"] as? String,
-                      !executableName.isEmpty,
-                      fileManager.fileExists(atPath: candidate.appendingPathComponent(executableName).path) else {
-                    continue
-                }
+                let standardized = candidate.standardizedFileURL.path
+                guard visited.insert(standardized).inserted else { continue }
+                var isDirectory: ObjCBool = false
+                guard fileManager.fileExists(atPath: candidate.path, isDirectory: &isDirectory),
+                      isDirectory.boolValue,
+                      readBundleInfo(candidate) != nil else { continue }
                 applicationCandidates.append(candidate)
+                // Do not descend into nested .app bundles when selecting a host app.
+                enumerator.skipDescendants()
             }
         }
 
-        let payloadPath = payload.standardizedFileURL.path + "/"
         applicationCandidates.sort { lhs, rhs in
-            let lhsInPayload = lhs.standardizedFileURL.path.hasPrefix(payloadPath)
-            let rhsInPayload = rhs.standardizedFileURL.path.hasPrefix(payloadPath)
+            let lhsInPayload = lhs.standardizedFileURL.path.hasPrefix(payload.standardizedFileURL.path + "/")
+            let rhsInPayload = rhs.standardizedFileURL.path.hasPrefix(payload.standardizedFileURL.path + "/")
             if lhsInPayload != rhsInPayload { return lhsInPayload }
-            let lhsDepth = lhs.pathComponents.count
-            let rhsDepth = rhs.pathComponents.count
-            if lhsDepth != rhsDepth { return lhsDepth < rhsDepth }
-            return lhs.lastPathComponent.localizedCaseInsensitiveCompare(rhs.lastPathComponent) == .orderedAscending
+            return lhs.pathComponents.count < rhs.pathComponents.count
+        }
+        if applicationCandidates.isEmpty {
+            let directApps = (try? fileManager.contentsOfDirectory(
+                at: payload, includingPropertiesForKeys: [.isDirectoryKey], options: []
+            )) ?? []
+            applicationCandidates.append(contentsOf: directApps.filter {
+                $0.pathExtension.lowercased() == "app" && readBundleInfo($0) != nil
+            })
         }
         guard let appURL = applicationCandidates.first else { throw SigningServiceError.invalidIPA }
         try applyOptions(options, to: appURL)
