@@ -252,7 +252,7 @@ enum SigningService {
         let options = [kSecImportExportPassphrase as String: password] as CFDictionary
         let status = SecPKCS12Import(p12Data as CFData, options, &importedItems)
         guard status == errSecSuccess else {
-            if status == errSecAuthFailed || status == errSecDecode {
+            if status == errSecAuthFailed {
                 throw SigningServiceError.invalidPassword
             }
             throw SigningServiceError.pkcs12ImportFailed(status)
