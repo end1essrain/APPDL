@@ -1555,8 +1555,8 @@ private struct SigningCertificateAddView: View {
     @State private var profileURL: URL?
     @State private var p12Password = ""
     @State private var nickname = ""
-    @State private var importingP12 = false
-    @State private var importingProfile = false
+    @State private var isFileImporterPresented = false
+    @State private var isImportingProfile = false
     @State private var isSaving = false
     @State private var errorMessage: String?
 
@@ -1567,10 +1567,12 @@ private struct SigningCertificateAddView: View {
             Form {
                 Section("文件") {
                     importRow(title: "导入证书文件", file: p12URL) {
-                        importingP12 = true
+                        isImportingProfile = false
+                        isFileImporterPresented = true
                     }
                     importRow(title: "导入描述文件", file: profileURL) {
-                        importingProfile = true
+                        isImportingProfile = true
+                        isFileImporterPresented = true
                     }
                 }
                 Section {
@@ -1605,18 +1607,13 @@ private struct SigningCertificateAddView: View {
             }
         }
         .fileImporter(
-            isPresented: $importingP12,
-            allowedContentTypes: [UTType(filenameExtension: "p12") ?? .data],
+            isPresented: $isFileImporterPresented,
+            allowedContentTypes: [
+                UTType(filenameExtension: isImportingProfile ? "mobileprovision" : "p12") ?? .data
+            ],
             allowsMultipleSelection: false
         ) { result in
-            handleFileResult(result, isProfile: false)
-        }
-        .fileImporter(
-            isPresented: $importingProfile,
-            allowedContentTypes: [UTType(filenameExtension: "mobileprovision") ?? .data],
-            allowsMultipleSelection: false
-        ) { result in
-            handleFileResult(result, isProfile: true)
+            handleFileResult(result, isProfile: isImportingProfile)
         }
         .alert("证书导入失败", isPresented: Binding(
             get: { errorMessage != nil },
