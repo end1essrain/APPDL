@@ -1609,7 +1609,7 @@ private struct SigningCertificateAddView: View {
         .fileImporter(
             isPresented: $isFileImporterPresented,
             allowedContentTypes: [
-                UTType(filenameExtension: isImportingProfile ? "mobileprovision" : "p12") ?? .data
+                UTType(filenameExtension: isImportingProfile ? "mobileprovision" : "p12", conformingTo: .data)!
             ],
             allowsMultipleSelection: false
         ) { result in
