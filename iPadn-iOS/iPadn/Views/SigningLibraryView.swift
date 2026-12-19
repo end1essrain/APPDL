@@ -68,7 +68,8 @@ struct SigningLibraryView: View {
                             } label: {
                                 Label("删除", systemImage: "trash")
                             }
-                            .tint(.red)
+                            .tint(Color.red)
+                            .foregroundStyle(.white)
                         }
                         .contextMenu {
                             ShareLink(item: url) {
@@ -202,8 +203,10 @@ struct SigningLibraryDetailView: View {
             Section {
                 if url.deletingLastPathComponent().lastPathComponent != "Signed" {
                     Button {
-                        onSelectIPA(url)
                         dismiss()
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                            onSelectIPA(url)
+                        }
                     } label: {
                         Label("使用此 IPA 签名", systemImage: "signature")
                     }
@@ -267,9 +270,10 @@ private struct SigningLibraryRow: View {
                     onSign(url)
                 } label: {
                     Text("签名")
-                        .frame(width: 64, alignment: .center)
+                        .frame(maxWidth: .infinity, alignment: .center)
                         .contentShape(Rectangle())
                 }
+                .frame(width: 64)
                 .buttonStyle(.borderedProminent)
                 .controlSize(.small)
                 .padding(.trailing, 4)
