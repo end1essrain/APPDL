@@ -194,9 +194,18 @@ struct SigningView: View {
                         }
                     }
     
-                    Button("导入证书", systemImage: "plus") {
+                    Button {
                         showingAddCertificateSheet = true
+                    } label: {
+                        Text("导入证书")
+                            .font(.headline)
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 12)
+                            .background(Color.purple, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
+                    .buttonStyle(.plain)
                     .accessibilityIdentifier("signing.importCertificate")
                 } header: {
                     Text("签名证书")
