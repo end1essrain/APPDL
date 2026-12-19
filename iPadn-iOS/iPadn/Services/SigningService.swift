@@ -77,6 +77,10 @@ enum SigningServiceError: LocalizedError {
         case .pkcs12ImportFailed(let status):
             let detail = SecCopyErrorMessageString(status, nil) as String? ?? "未知 Security 错误"
             return "P12 读取失败（\(status)）：\(detail)"
+        case .pkcs12ValidationTimedOut:
+            return "P12 验证超时，请检查文件和网络后重试。"
+        case .revokedCertificate:
+            return "该开发者证书已被 Apple 吊销，不能用于签名。"
         case .expiredCertificate: return "该签名证书已过期。"
         case .certificateProfileMismatch: return "P12 中的开发者证书与描述文件不匹配，请导入正确的证书组合。"
         case .bundleIdentifierNotAllowed: return "当前描述文件不允许使用这个 Bundle ID，请检查 App ID 或更换描述文件。"
