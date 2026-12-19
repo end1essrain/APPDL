@@ -210,32 +210,32 @@ struct SigningView: View {
                 }
                 if workspace == .signing {
                 Section("图标修改") {
-                    HStack(spacing: 14) {
-                        PhotosPicker(selection: $selectedAppIconPhoto, matching: .images, photoLibrary: .shared()) {
-                            Group {
-                                if let data = appIconData, let image = UIImage(data: data) {
-                                    Image(uiImage: image)
-                                        .resizable()
-                                        .scaledToFill()
-                                        .frame(width: 56, height: 56)
-                                        .clipShape(RoundedRectangle(cornerRadius: 12))
-                                } else {
-                                    AppIcon(url: originalAppIconURL ?? selectedApp?.iconURL, size: 56)
-                                }
+                    PhotosPicker(selection: $selectedAppIconPhoto, matching: .images, photoLibrary: .shared()) {
+                        HStack(spacing: 14) {
+                            if let data = appIconData, let image = UIImage(data: data) {
+                                Image(uiImage: image)
+                                    .resizable()
+                                    .scaledToFill()
+                                    .frame(width: 56, height: 56)
+                                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                            } else {
+                                AppIcon(url: originalAppIconURL ?? selectedApp?.iconURL, size: 56)
                             }
-                            .contentShape(RoundedRectangle(cornerRadius: 12))
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("应用图标")
+                                    .font(.body.weight(.medium))
+                                Text(appIconData == nil ? "当前 IPA 原始图标" : "已选择自定义图标")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer(minLength: 0)
                         }
-                        .buttonStyle(.plain)
-                        .disabled(selectedIPAURL == nil || isSigning)
-                        .accessibilityLabel("选择应用图标")
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("应用图标")
-                                .font(.body.weight(.medium))
-                            Text(appIconData == nil ? "当前 IPA 原始图标" : "已选择自定义图标")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
+                        .contentShape(Rectangle())
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
+                    .buttonStyle(.plain)
+                    .disabled(selectedIPAURL == nil || isSigning)
+                    .accessibilityLabel("选择应用图标")
                     if selectedApp == nil {
                         Button("选择 IPA", systemImage: "folder") {
                             importingIPA = true
