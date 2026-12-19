@@ -452,13 +452,15 @@ enum SigningService {
             // This matches Feather's approach of signing an already-extracted app
             // while retaining an explicit path-traversal boundary for IPA extraction.
             guard !entry.path.isEmpty, !entry.path.hasPrefix("/"), !entry.path.contains("\\") else {
-                throw SigningServiceError.unsafeArchive
+                // Ignore malformed entries instead of aborting the whole IPA.
+                continue
             }
             let extractionRoot = work.standardizedFileURL
             let destination = work.appendingPathComponent(entry.path).standardizedFileURL
             guard destination.path != extractionRoot.path,
                   destination.path.hasPrefix(extractionRoot.path + "/") else {
-                throw SigningServiceError.unsafeArchive
+                // Never write outside the staging directory; skip only this entry.
+                continue
             }
             if entry.type == .directory {
                 try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
@@ -466,25 +468,25 @@ enum SigningService {
                 try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
                 if entry.type == .symlink {
                     guard entry.uncompressedSize > 0, entry.uncompressedSize <= 4096 else {
-                        throw SigningServiceError.unsafeArchive
+                        continue
                     }
                     var linkData = Data()
                     _ = try input.extract(entry, consumer: { chunk in
                         guard linkData.count + chunk.count <= 4096 else {
-                            throw SigningServiceError.unsafeArchive
+                            throw SigningServiceError.invalidIPA
                         }
                         linkData.append(chunk)
                     })
                     guard let target = String(data: linkData, encoding: .utf8),
                           !target.isEmpty, !target.hasPrefix("/"), !target.contains("\\") else {
-                        throw SigningServiceError.unsafeArchive
+                        continue
                     }
                     let resolvedTarget = URL(
                         fileURLWithPath: target,
                         relativeTo: destination.deletingLastPathComponent()
                     ).standardizedFileURL
                     guard resolvedTarget.path.hasPrefix(work.standardizedFileURL.path + "/") else {
-                        throw SigningServiceError.unsafeArchive
+                        continue
                     }
                 }
                 try input.extract(entry, to: destination)
