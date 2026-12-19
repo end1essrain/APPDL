@@ -70,13 +70,20 @@ enum PackageIconService {
             [plistString(plist["CFBundleIconFile"])]
         let names = declared.filter { !$0.isEmpty }.map { ($0 as NSString).deletingPathExtension.lowercased() }
         let mainPNGs = archive.filter { entry in
-            guard entry.type == .file, entry.path.hasPrefix(prefix) else { return false }
+            guard entry.type == .file, entry.path.hasPrefix(prefix),
+                  entry.path.lowercased().hasSuffix(".png") else { return false }
             let relative = String(entry.path.dropFirst(prefix.count))
-            return !relative.contains("/") && relative.lowercased().hasSuffix(".png")
+            // Some packages retain source AppIcon PNGs in the asset catalog.
+            return !relative.contains("/") ||
+                relative.hasPrefix("Assets.xcassets/AppIcon.appiconset/") ||
+                relative.hasPrefix("Assets.xcassets/AppIcon~ipad.appiconset/")
         }
         let primary = mainPNGs.filter { entry in
             let name = (entry.path as NSString).lastPathComponent.lowercased()
-            return names.contains { name == $0 + ".png" || name.hasPrefix($0 + "@") || name.hasPrefix($0 + "~") }
+            let declaredIcon = names.contains { name == $0 + ".png" || name.hasPrefix($0 + "@") || name.hasPrefix($0 + "~") }
+            let primaryAssetCatalogIcon = entry.path.contains("/Assets.xcassets/AppIcon.appiconset/") ||
+                entry.path.contains("/Assets.xcassets/AppIcon~ipad.appiconset/")
+            return declaredIcon || primaryAssetCatalogIcon
         }
         let conventional = mainPNGs.filter {
             let name = ($0.path as NSString).lastPathComponent.lowercased()
