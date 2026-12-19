@@ -694,6 +694,7 @@ struct SigningView: View {
                 let app = try PackageService.inspect(url)
                 selectedIPAPath = url.path
                 selectedApp = app
+                temporarySigningOptions = FeatherSigningOptionsManager.shared.options
                 appIconData = nil
                 customBundleID = ""
                 customAppName = ""
