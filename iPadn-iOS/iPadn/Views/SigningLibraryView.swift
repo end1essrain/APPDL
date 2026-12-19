@@ -25,18 +25,23 @@ struct SigningLibraryView: View {
         List {
             if mode == .unsigned {
                 Section {
-                    Button {
-                        importing = true
-                    } label: {
-                        HStack {
-                            Spacer(minLength: 0)
-                            Label("导入 IPA", systemImage: "plus.circle")
-                            Spacer(minLength: 0)
+                    HStack {
+                        Spacer(minLength: 0)
+                        Button {
+                            importing = true
+                        } label: {
+                            Text("导入 IPA")
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 24)
+                                .padding(.vertical, 11)
+                                .background(UX.tint, in: Capsule())
                         }
-                        .frame(maxWidth: .infinity)
-                        .contentShape(Rectangle())
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("signing.library.importIPA")
+                        Spacer(minLength: 0)
                     }
-                    .buttonStyle(.plain)
+                    .frame(maxWidth: .infinity)
                     .listRowBackground(Color.clear)
                 }
             }
@@ -243,11 +248,12 @@ private struct SigningLibraryRow: View {
     let onSign: (URL) -> Void
     @State private var app: StoreApp?
     @State private var iconURL: URL?
+    @State private var showingDetail = false
 
     var body: some View {
         HStack(spacing: 14) {
-            NavigationLink {
-                SigningLibraryDetailView(url: url, onSelectIPA: onSign)
+            Button {
+                showingDetail = true
             } label: {
                 HStack(spacing: 14) {
                     AppIcon(url: iconURL ?? app?.iconURL, size: 56)
@@ -264,7 +270,10 @@ private struct SigningLibraryRow: View {
                             .lineLimit(1)
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
             if mode == .unsigned {
                 Button {
                     onSign(url)
@@ -279,6 +288,9 @@ private struct SigningLibraryRow: View {
                 .padding(.trailing, 4)
                 .accessibilityIdentifier("signing.library.sign.\(url.lastPathComponent)")
             }
+        }
+        .navigationDestination(isPresented: $showingDetail) {
+            SigningLibraryDetailView(url: url, onSelectIPA: onSign)
         }
         .task {
             if app == nil { app = try? PackageService.inspect(url) }
