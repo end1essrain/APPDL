@@ -1547,6 +1547,11 @@ private struct SigningEntitlementsPlaceholderView: View {
 
 // Feather certificate import flow adapted to iPadn's local SigningService.
 // Copyright (C) Feather contributors. See https://github.com/claration/Feather.
+private extension UTType {
+    static let pkcs12Certificate = UTType(importedAs: "com.rsa.pkcs-12", conformingTo: .data)
+    static let mobileProvisionProfile = UTType(importedAs: "com.apple.mobileprovision", conformingTo: .data)
+}
+
 private struct SigningCertificateAddView: View {
     @Environment(\.dismiss) private var dismiss
     let onImported: (SigningCertificate) -> Void
@@ -1608,9 +1613,7 @@ private struct SigningCertificateAddView: View {
         }
         .fileImporter(
             isPresented: $isFileImporterPresented,
-            allowedContentTypes: [
-                UTType(filenameExtension: isImportingProfile ? "mobileprovision" : "p12", conformingTo: .data)!
-            ],
+            allowedContentTypes: [isImportingProfile ? .mobileProvisionProfile : .pkcs12Certificate],
             allowsMultipleSelection: false
         ) { result in
             handleFileResult(result, isProfile: isImportingProfile)
