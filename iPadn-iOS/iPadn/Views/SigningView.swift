@@ -221,13 +221,6 @@ struct SigningView: View {
                             } else {
                                 AppIcon(url: originalAppIconURL ?? selectedApp?.iconURL, size: 56)
                             }
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("应用图标")
-                                    .font(.body.weight(.medium))
-                                Text(appIconData == nil ? "当前 IPA 原始图标" : "已选择自定义图标")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
                             Spacer(minLength: 0)
                         }
                         .contentShape(Rectangle())
