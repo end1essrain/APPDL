@@ -1111,10 +1111,10 @@ struct FeatherSigningOptionsView: View {
         Form {
             if temporaryOptions == nil {
                 Section {
-                    toggle("PPQ Protection", systemImage: "shield", value: \.ppqProtection)
-                    toggle("Dynamic Protection", systemImage: "shield.lefthalf.filled", value: \.dynamicProtection)
+                    toggle("PPQ 保护", systemImage: "shield", value: \.ppqProtection)
+                    toggle("动态保护", systemImage: "shield.lefthalf.filled", value: \.dynamicProtection)
                     HStack {
-                        Text("Random Identifier Suffix")
+                        Text("随机标识后缀")
                         Spacer()
                         Text(options.ppqString).foregroundStyle(.secondary)
                         Button("Edit") {
@@ -1123,36 +1123,36 @@ struct FeatherSigningOptionsView: View {
                         }
                     }
                     NavigationLink {
-                        FeatherReplacementRulesView(title: "Identifier Replacement Rules", values: $options.identifiers)
+                        FeatherReplacementRulesView(title: "标识符替换规则", values: $options.identifiers)
                     } label: {
-                        Label("Identifier Replacement Rules", systemImage: "person.text.rectangle")
+                        Label("标识符替换规则", systemImage: "person.text.rectangle")
                     }
                     NavigationLink {
-                        FeatherReplacementRulesView(title: "App Name Replacement Rules", values: $options.displayNames)
+                        FeatherReplacementRulesView(title: "应用名称替换规则", values: $options.displayNames)
                     } label: {
-                        Label("App Name Replacement Rules", systemImage: "character.cursor.ibeam")
+                        Label("应用名称替换规则", systemImage: "character.cursor.ibeam")
                     }
                 } header: {
-                    Text("Protection")
+                    Text("保护")
                 } footer: {
-                    Text("Enabling protection appends a random string to bundle identifiers to help protect your Apple ID. Replacement rules are matched against the original app identifier or name.")
+                    Text("启用保护后会为应用标识符添加随机字符串，以降低 Apple ID 被标记的风险。替换规则按原应用标识符或名称匹配。")
                 }
             }
 
-            Section("General") {
+            Section("一般") {
                 Picker(selection: $options.appAppearance) {
                     ForEach(FeatherSigningOptions.AppAppearance.allCases, id: \.self) {
                         Text($0.localizedDescription).tag($0)
                     }
                 } label: {
-                    Label("Appearance", systemImage: "paintpalette")
+                    Label("外观", systemImage: "paintpalette")
                 }
                 Picker(selection: $options.minimumAppRequirement) {
                     ForEach(FeatherSigningOptions.MinimumAppRequirement.allCases, id: \.self) {
                         Text($0.localizedDescription).tag($0)
                     }
                 } label: {
-                    Label("Minimum Requirement", systemImage: "ruler")
+                    Label("最低版本要求", systemImage: "ruler")
                 }
             }
 
@@ -1162,22 +1162,22 @@ struct FeatherSigningOptionsView: View {
                         Text($0.localizedDescription).tag($0)
                     }
                 } label: {
-                    Label("Signing Type", systemImage: "signature")
+                    Label("签名类型", systemImage: "signature")
                 }
             }
 
             if temporaryOptions == nil {
-                Section("Tweaks") {
-                    Picker("Injection Path", selection: $options.injectPath) {
+                Section("插件") {
+                    Picker("注入路径", selection: $options.injectPath) {
                         ForEach(FeatherSigningOptions.InjectPath.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                     }
                     .pickerStyle(.automatic)
-                    Picker("Injection Folder", selection: $options.injectFolder) {
+                    Picker("注入目录", selection: $options.injectFolder) {
                         ForEach(FeatherSigningOptions.InjectFolder.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                     }
-                    toggle("Inject into Extensions", systemImage: "syringe", value: \.injectIntoExtensions)
+                    toggle("注入到扩展", systemImage: "syringe", value: \.injectIntoExtensions)
                     if options.injectionFiles.isEmpty {
-                        Text("No files chosen.").font(.footnote).foregroundStyle(.secondary)
+                        Text("未选择文件。").font(.footnote).foregroundStyle(.secondary)
                     } else {
                         ForEach(options.injectionFiles, id: \.absoluteString) { url in
                             Text(url.lastPathComponent)
@@ -1194,59 +1194,59 @@ struct FeatherSigningOptionsView: View {
                     Button {
                         importingDylibs = true
                     } label: {
-                        Label("Add Dylib", systemImage: "plus")
+                        Label("添加 Dylib", systemImage: "plus")
                     }
                 }
             }
 
-            Section("App Features") {
-                toggle("File Sharing", systemImage: "folder.badge.person.crop", value: \.fileSharing)
-                toggle("iTunes File Sharing", systemImage: "music.note.list", value: \.itunesFileSharing)
+            Section("应用特性") {
+                toggle("文件共享", systemImage: "folder.badge.person.crop", value: \.fileSharing)
+                toggle("iTunes 文件共享", systemImage: "music.note.list", value: \.itunesFileSharing)
                 toggle("Pro Motion", systemImage: "speedometer", value: \.proMotion)
-                toggle("Game Mode", systemImage: "gamecontroller", value: \.gameMode)
-                toggle("iPad Fullscreen", systemImage: "ipad.landscape", value: \.ipadFullscreen)
+                toggle("游戏模式", systemImage: "gamecontroller", value: \.gameMode)
+                toggle("iPad 全屏", systemImage: "ipad.landscape", value: \.ipadFullscreen)
             }
 
             Section {
-                toggle("Remove URL Scheme", systemImage: "ellipsis.curlybraces", value: \.removeURLScheme)
-                toggle("Remove Provisioning", systemImage: "doc.badge.gearshape", value: \.removeProvisioning)
+                toggle("移除 URL Scheme", systemImage: "ellipsis.curlybraces", value: \.removeURLScheme)
+                toggle("移除描述文件", systemImage: "doc.badge.gearshape", value: \.removeProvisioning)
             } header: {
-                Text("Removal")
+                Text("删除")
             } footer: {
-                Text("Removing the provisioning file excludes embedded.mobileprovision from the signed app to help prevent detection.")
+                Text("移除描述文件后，签名时不会将其嵌入 App 中，从而降低被检测的风险。")
             }
 
             Section {
-                toggle("Force Localize", systemImage: "character.bubble", value: \.changeLanguageFilesForCustomDisplayName)
+                toggle("强制本地化标题", systemImage: "character.bubble", value: \.changeLanguageFilesForCustomDisplayName)
             } footer: {
-                Text("By default, localized app titles are not changed. This option overrides that behavior.")
+                Text("在默认情况下，应用的本地化标题保持不变。此选项将取消这一限制。")
             }
 
-            Section("Post Signing") {
-                toggle("Install After Signing", systemImage: "arrow.down.circle", value: \.post_installAppAfterSigned)
-                toggle("Delete After Signing", systemImage: "trash", value: \.post_deleteAppAfterSigned)
+            Section("签名后配置") {
+                toggle("签名后安装", systemImage: "arrow.down.circle", value: \.post_installAppAfterSigned)
+                toggle("签名后删除", systemImage: "trash", value: \.post_deleteAppAfterSigned)
             } footer: {
-                Text("This deletes your imported application after signing to save storage space.")
+                Text("签名后删除导入的应用以节省空间。")
             }
 
             Section {
-                toggle("Merge Entitlements", systemImage: "doc.plaintext", value: \.mergeEntitlements)
+                toggle("合并授权 Entitlements", systemImage: "doc.plaintext", value: \.mergeEntitlements)
                     .disabled(options.appEntitlementsFile != nil)
             } footer: {
-                Text("This option merges entitlements with the embedded entitlements from the app you're signing.")
+                Text("此选项将自定义授权与正在签名的应用内嵌授权合并。")
             }
 
-            Section("Experiments") {
-                toggle("Replace Substrate with ElleKit", systemImage: "pencil", value: \.experiment_replaceSubstrateWithEllekit)
-                toggle("Disable Liquid Glass", systemImage: "18.circle", value: \.experiment_disableLiquidGlass)
+            Section("实验性") {
+                toggle("使用 ElleKit 替换 Substrate", systemImage: "pencil", value: \.experiment_replaceSubstrateWithEllekit)
+                toggle("停用 Liquid Glass", systemImage: "18.circle", value: \.experiment_disableLiquidGlass)
                     .disabled(options.experiment_supportLiquidGlass)
-                toggle("Enable Liquid Glass", systemImage: "26.circle", value: \.experiment_supportLiquidGlass)
+                toggle("启用 Liquid Glass", systemImage: "26.circle", value: \.experiment_supportLiquidGlass)
                     .disabled(options.experiment_disableLiquidGlass)
             } footer: {
-                Text("This option force converts apps to use the iOS 26 Liquid Glass redesign. It may not work for all applications due to differing frameworks.")
+                Text("此选项强制应用启用 iOS 26 Liquid Glass。由于使用的框架不同，此选项不一定对所有应用有效。")
             }
         }
-        .navigationTitle(temporaryOptions == nil ? "Signing Options" : "Properties")
+        .navigationTitle(temporaryOptions == nil ? "签名选项" : "Properties")
         .navigationBarTitleDisplayMode(.inline)
         .fileImporter(
             isPresented: $importingDylibs,
@@ -1260,10 +1260,10 @@ struct FeatherSigningOptionsView: View {
                 }
             }
         }
-        .alert("Random Identifier Suffix", isPresented: $showingRandomString) {
-            TextField("Suffix", text: $randomStringDraft)
-            Button("Cancel", role: .cancel) {}
-            Button("Save") {
+        .alert("随机标识后缀", isPresented: $showingRandomString) {
+            TextField("后缀", text: $randomStringDraft)
+            Button("取消", role: .cancel) {}
+            Button("保存") {
                 let value = randomStringDraft.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !value.isEmpty { options.ppqString = value }
             }
