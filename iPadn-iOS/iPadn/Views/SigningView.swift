@@ -1667,21 +1667,28 @@ private struct SigningCertificateAddView: View {
     private func saveCertificate() {
         guard let p12URL, let profileURL else { return }
         isSaving = true
-        do {
-            let certificate = try SigningService.importCertificate(
-                p12URL: p12URL,
-                profileURL: profileURL,
-                password: p12Password
-            )
-            let customName = nickname.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !customName.isEmpty {
-                try SigningService.renameCertificate(certificate, to: customName)
+        let password = p12Password
+        let customName = nickname.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        Task {
+            do {
+                let certificate = try await Task.detached(priority: .userInitiated) {
+                    let imported = try SigningService.importCertificate(
+                        p12URL: p12URL,
+                        profileURL: profileURL,
+                        password: password
+                    )
+                    if !customName.isEmpty {
+                        try SigningService.renameCertificate(imported, to: customName)
+                    }
+                    return SigningService.loadCertificates().first(where: { $0.id == imported.id }) ?? imported
+                }.value
+                onImported(certificate)
+                dismiss()
+            } catch {
+                errorMessage = error.localizedDescription
             }
-            onImported(certificate)
-            dismiss()
-        } catch {
-            errorMessage = error.localizedDescription
+            isSaving = false
         }
-        isSaving = false
     }
 }
