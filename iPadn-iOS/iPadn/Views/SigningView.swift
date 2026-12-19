@@ -326,10 +326,19 @@ struct SigningView: View {
                         Button {
                             startSigning()
                         } label: {
-                            Label("开始签名", systemImage: "signature")
-                                .frame(maxWidth: .infinity)
+                            HStack(spacing: 10) {
+                                Spacer(minLength: 0)
+                                Label("开始签名", systemImage: "signature")
+                                Spacer(minLength: 0)
+                            }
+                            .font(.headline)
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 13)
+                            .background(Color.purple, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
-                        .font(.headline)
+                        .buttonStyle(.plain)
                         .disabled(selectedIPAURL == nil || selectedCertificate == nil || selectedCertificate?.isExpired == true)
                         .accessibilityIdentifier("signing.start")
                     }
