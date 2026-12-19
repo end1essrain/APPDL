@@ -446,12 +446,18 @@ enum SigningService {
         catch { throw SigningServiceError.invalidIPA }
 
         for entry in input {
-            let components = entry.path.split(separator: "/", omittingEmptySubsequences: false)
-            guard !entry.path.hasPrefix("/"), !components.contains(".."), !entry.path.contains("\\") else {
+            // ZIP entries may legitimately contain parent components (for example,
+            // framework-relative links). Resolve the complete destination first and
+            // reject only paths that actually escape the temporary extraction root.
+            // This matches Feather's approach of signing an already-extracted app
+            // while retaining an explicit path-traversal boundary for IPA extraction.
+            guard !entry.path.isEmpty, !entry.path.hasPrefix("/"), !entry.path.contains("\\") else {
                 throw SigningServiceError.unsafeArchive
             }
+            let extractionRoot = work.standardizedFileURL
             let destination = work.appendingPathComponent(entry.path).standardizedFileURL
-            guard destination.path.hasPrefix(work.standardizedFileURL.path + "/") else {
+            guard destination.path != extractionRoot.path,
+                  destination.path.hasPrefix(extractionRoot.path + "/") else {
                 throw SigningServiceError.unsafeArchive
             }
             if entry.type == .directory {
