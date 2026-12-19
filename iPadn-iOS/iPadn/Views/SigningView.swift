@@ -1,6 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 import UIKit
+import PhotosUI
 import ZIPFoundation
 
 enum SigningWorkspace: Equatable {
@@ -50,7 +51,8 @@ struct SigningView: View {
     @State private var injectionURLs = SigningService.loadInjections()
     @State private var importingDylibs = false
     @State private var appIconData: Data?
-    @State private var importingAppIcon = false
+    @State private var originalAppIconURL: URL?
+    @State private var selectedAppIconPhoto: PhotosPickerItem?
     @AppStorage("signing.options.injectIntoExtensions") private var injectIntoExtensions = false
     @AppStorage("signing.options.fileSharing") private var fileSharing = false
     @AppStorage("signing.options.itunesFileSharing") private var itunesFileSharing = false
@@ -216,17 +218,20 @@ struct SigningView: View {
                                 .frame(width: 56, height: 56)
                                 .clipShape(RoundedRectangle(cornerRadius: 12))
                         } else {
-                            AppIcon(url: selectedApp?.iconURL, size: 56)
+                            AppIcon(url: originalAppIconURL ?? selectedApp?.iconURL, size: 56)
                         }
                         VStack(alignment: .leading, spacing: 4) {
                             Text("应用图标")
                                 .font(.body.weight(.medium))
-                            Text(appIconData == nil ? "使用原应用图标" : "已选择自定义图标")
+                            Text(appIconData == nil ? "当前 IPA 原始图标" : "已选择自定义图标")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Button("选择") { importingAppIcon = true }
+                        PhotosPicker(selection: $selectedAppIconPhoto, matching: .images, photoLibrary: .shared()) {
+                            Label("从相册选择", systemImage: "photo")
+                        }
+                        .disabled(selectedIPAURL == nil || isSigning)
                     }
                     if selectedApp == nil {
                         Button("选择 IPA", systemImage: "folder") {
@@ -472,31 +477,7 @@ struct SigningView: View {
         ) { result in
             handleDylibSelection(result)
         }
-        .fileImporter(
-            isPresented: $importingAppIcon,
-            allowedContentTypes: [.image],
-            allowsMultipleSelection: false
-        ) { result in
-            switch result {
-            case .failure(let error):
-                errorMessage = error.localizedDescription
-            case .success(let urls):
-                guard let url = urls.first else { return }
-                let access = url.startAccessingSecurityScopedResource()
-                defer { if access { url.stopAccessingSecurityScopedResource() } }
-                do {
-                    let data = try Data(contentsOf: url)
-                    guard UIImage(data: data) != nil else {
-                        errorMessage = "无法读取所选图标图片。"
-                        return
-                    }
-                    appIconData = data
-                } catch {
-                    errorMessage = error.localizedDescription
-                }
-            }
-        }
-        .sheet(isPresented: $showingSignedInstall) {
+.sheet(isPresented: $showingSignedInstall) {
             if let signedIPAURL, let signedApp {
                 PackageInstallationView(
                     job: DownloadJob(app: signedApp, status: .completed),
@@ -584,6 +565,22 @@ struct SigningView: View {
             reloadCertificates()
             if selectedApp == nil, let selectedIPAURL {
                 selectedApp = try? PackageService.inspect(selectedIPAURL)
+                loadOriginalAppIcon(from: selectedIPAURL)
+            }
+        }
+        .onChange(of: selectedAppIconPhoto) { item in
+            guard let item else { return }
+            Task {
+                do {
+                    guard let data = try await item.loadTransferable(type: Data.self),
+                          UIImage(data: data) != nil else {
+                        errorMessage = "无法读取所选照片。"
+                        return
+                    }
+                    appIconData = data
+                } catch {
+                    errorMessage = error.localizedDescription
+                }
             }
         }
         .onChange(of: selectedCertificateID) { newValue in
@@ -599,8 +596,10 @@ struct SigningView: View {
             let app = try PackageService.inspect(url)
             selectedIPAPath = url.path
             selectedApp = app
+            loadOriginalAppIcon(from: url)
             temporarySigningOptions = FeatherSigningOptionsManager.shared.options
             appIconData = nil
+            selectedAppIconPhoto = nil
             customBundleID = ""
             customAppName = ""
             customVersion = ""
@@ -608,6 +607,26 @@ struct SigningView: View {
             signedApp = nil
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+
+    private func loadOriginalAppIcon(from ipaURL: URL) {
+        let destinationDirectory = SigningService.rootDirectory.appendingPathComponent("SigningIcons", isDirectory: true)
+        let destination = destinationDirectory.appendingPathComponent(ipaURL.lastPathComponent + ".png")
+        if FileManager.default.fileExists(atPath: destination.path) {
+            originalAppIconURL = destination
+            return
+        }
+        do {
+            guard let data = try PackageIconService.png(from: ipaURL), !data.isEmpty else {
+                originalAppIconURL = nil
+                return
+            }
+            try FileManager.default.createDirectory(at: destinationDirectory, withIntermediateDirectories: true)
+            try data.write(to: destination, options: .atomic)
+            originalAppIconURL = destination
+        } catch {
+            originalAppIconURL = nil
         }
     }
 
@@ -696,8 +715,10 @@ struct SigningView: View {
                 let app = try PackageService.inspect(url)
                 selectedIPAPath = url.path
                 selectedApp = app
+                loadOriginalAppIcon(from: url)
                 temporarySigningOptions = FeatherSigningOptionsManager.shared.options
                 appIconData = nil
+                selectedAppIconPhoto = nil
                 customBundleID = ""
                 customAppName = ""
                 customVersion = ""
