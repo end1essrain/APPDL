@@ -1221,9 +1221,11 @@ struct FeatherSigningOptionsView: View {
     }
 
     private var postSigningSection: some View {
-        Section("签名后配置") {
+        Section {
             toggle("签名后安装", systemImage: "arrow.down.circle", value: \.post_installAppAfterSigned)
             toggle("签名后删除", systemImage: "trash", value: \.post_deleteAppAfterSigned)
+        } header: {
+            Text("签名后配置")
         } footer: {
             Text("签名后删除导入的应用以节省空间。")
         }
@@ -1239,12 +1241,14 @@ struct FeatherSigningOptionsView: View {
     }
 
     private var experimentalSection: some View {
-        Section("实验性") {
+        Section {
             toggle("使用 ElleKit 替换 Substrate", systemImage: "pencil", value: \.experiment_replaceSubstrateWithEllekit)
             toggle("停用 Liquid Glass", systemImage: "18.circle", value: \.experiment_disableLiquidGlass)
                 .disabled(options.experiment_supportLiquidGlass)
             toggle("启用 Liquid Glass", systemImage: "26.circle", value: \.experiment_supportLiquidGlass)
                 .disabled(options.experiment_disableLiquidGlass)
+        } header: {
+            Text("实验性")
         } footer: {
             Text("此选项强制应用启用 iOS 26 Liquid Glass。由于使用的框架不同，此选项不一定对所有应用有效。")
         }
