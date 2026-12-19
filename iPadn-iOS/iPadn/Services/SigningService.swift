@@ -259,9 +259,12 @@ enum SigningService {
         }
         guard let identities = importedItems as? [[String: Any]],
               let identityItem = identities.first,
-              let identity = identityItem[kSecImportItemIdentity as String] as? SecIdentity else {
+              let identityValue = identityItem[kSecImportItemIdentity as String] else {
             throw SigningServiceError.invalidCertificate
         }
+        // SecPKCS12Import guarantees this dictionary value is a SecIdentity.
+        // Avoid a conditional cast: Swift treats casts to this CoreFoundation type as always succeeding.
+        let identity = unsafeBitCast(identityValue as AnyObject, to: SecIdentity.self)
 
         let profileData = try Data(contentsOf: profileURL)
         let profileObject: Any
