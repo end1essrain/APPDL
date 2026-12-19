@@ -1110,144 +1110,158 @@ struct FeatherSigningOptionsView: View {
         }
     }
 
+    private var protectionSection: some View {
+        Section {
+            toggle("PPQ 保护", systemImage: "shield", value: \.ppqProtection)
+            toggle("动态保护", systemImage: "shield.lefthalf.filled", value: \.dynamicProtection)
+            HStack {
+                Text("随机标识后缀")
+                Spacer()
+                Text(options.ppqString).foregroundStyle(.secondary)
+                Button("Edit") {
+                    randomStringDraft = options.ppqString
+                    showingRandomString = true
+                }
+            }
+            NavigationLink {
+                FeatherReplacementRulesView(title: "标识符替换规则", values: $options.identifiers)
+            } label: {
+                Label("标识符替换规则", systemImage: "person.text.rectangle")
+            }
+            NavigationLink {
+                FeatherReplacementRulesView(title: "应用名称替换规则", values: $options.displayNames)
+            } label: {
+                Label("应用名称替换规则", systemImage: "character.cursor.ibeam")
+            }
+        } header: {
+            Text("保护")
+        } footer: {
+            Text("启用保护后会为应用标识符添加随机字符串，以降低 Apple ID 被标记的风险。替换规则按原应用标识符或名称匹配。")
+        }
+    }
+
+    private var generalSection: some View {
+        Section("一般") {
+            Picker(selection: $options.appAppearance) {
+                ForEach(FeatherSigningOptions.AppAppearance.allCases, id: \.self) {
+                    Text($0.localizedDescription).tag($0)
+                }
+            } label: { Label("外观", systemImage: "paintpalette") }
+            Picker(selection: $options.minimumAppRequirement) {
+                ForEach(FeatherSigningOptions.MinimumAppRequirement.allCases, id: \.self) {
+                    Text($0.localizedDescription).tag($0)
+                }
+            } label: { Label("最低版本要求", systemImage: "ruler") }
+        }
+    }
+
+    private var signingTypeSection: some View {
+        Section {
+            Picker(selection: $options.signingOption) {
+                ForEach(FeatherSigningOptions.SigningOption.allCases, id: \.self) {
+                    Text($0.localizedDescription).tag($0)
+                }
+            } label: { Label("签名类型", systemImage: "signature") }
+        }
+    }
+
+    private var injectionSection: some View {
+        Section("插件") {
+            Picker("注入路径", selection: $options.injectPath) {
+                ForEach(FeatherSigningOptions.InjectPath.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }
+            Picker("注入目录", selection: $options.injectFolder) {
+                ForEach(FeatherSigningOptions.InjectFolder.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }
+            toggle("注入到扩展", systemImage: "syringe", value: \.injectIntoExtensions)
+            if options.injectionFiles.isEmpty {
+                Text("未选择文件。").font(.footnote).foregroundStyle(.secondary)
+            } else {
+                ForEach(options.injectionFiles, id: \.absoluteString) { url in
+                    Text(url.lastPathComponent)
+                        .swipeActions {
+                            Button(role: .destructive) {
+                                SigningService.removeInjection(url)
+                                options.injectionFiles.removeAll { $0 == url }
+                            } label: { Label("Delete", systemImage: "trash") }
+                        }
+                }
+            }
+            Button { importingDylibs = true } label: {
+                Label("添加 Dylib", systemImage: "plus")
+            }
+        }
+    }
+
+    private var appFeaturesSection: some View {
+        Section("应用特性") {
+            toggle("文件共享", systemImage: "folder.badge.person.crop", value: \.fileSharing)
+            toggle("iTunes 文件共享", systemImage: "music.note.list", value: \.itunesFileSharing)
+            toggle("Pro Motion", systemImage: "speedometer", value: \.proMotion)
+            toggle("游戏模式", systemImage: "gamecontroller", value: \.gameMode)
+            toggle("iPad 全屏", systemImage: "ipad.landscape", value: \.ipadFullscreen)
+        }
+    }
+
+    private var deletionSection: some View {
+        Section {
+            toggle("移除 URL Scheme", systemImage: "ellipsis.curlybraces", value: \.removeURLScheme)
+            toggle("移除描述文件", systemImage: "doc.badge.gearshape", value: \.removeProvisioning)
+        } header: { Text("删除") } footer: {
+            Text("移除描述文件后，签名时不会将其嵌入 App 中，从而降低被检测到的风险。")
+        }
+    }
+
+    private var localizationSection: some View {
+        Section {
+            toggle("强制本地化标题", systemImage: "character.bubble", value: \.changeLanguageFilesForCustomDisplayName)
+        } footer: {
+            Text("在默认情况下，应用的本地化标题保持不变。此选项将取消这一限制。")
+        }
+    }
+
+    private var postSigningSection: some View {
+        Section("签名后配置") {
+            toggle("签名后安装", systemImage: "arrow.down.circle", value: \.post_installAppAfterSigned)
+            toggle("签名后删除", systemImage: "trash", value: \.post_deleteAppAfterSigned)
+        } footer: {
+            Text("签名后删除导入的应用以节省空间。")
+        }
+    }
+
+    private var entitlementsSection: some View {
+        Section {
+            toggle("合并授权 Entitlements", systemImage: "doc.plaintext", value: \.mergeEntitlements)
+                .disabled(options.appEntitlementsFile != nil)
+        } footer: {
+            Text("此选项将自定义授权与正在签名的应用内嵌授权合并。")
+        }
+    }
+
+    private var experimentalSection: some View {
+        Section("实验性") {
+            toggle("使用 ElleKit 替换 Substrate", systemImage: "pencil", value: \.experiment_replaceSubstrateWithEllekit)
+            toggle("停用 Liquid Glass", systemImage: "18.circle", value: \.experiment_disableLiquidGlass)
+                .disabled(options.experiment_supportLiquidGlass)
+            toggle("启用 Liquid Glass", systemImage: "26.circle", value: \.experiment_supportLiquidGlass)
+                .disabled(options.experiment_disableLiquidGlass)
+        } footer: {
+            Text("此选项强制应用启用 iOS 26 Liquid Glass。由于使用的框架不同，此选项不一定对所有应用有效。")
+        }
+    }
+
     var body: some View {
         Form {
-            if temporaryOptions == nil {
-                Section {
-                    toggle("PPQ 保护", systemImage: "shield", value: \.ppqProtection)
-                    toggle("动态保护", systemImage: "shield.lefthalf.filled", value: \.dynamicProtection)
-                    HStack {
-                        Text("随机标识后缀")
-                        Spacer()
-                        Text(options.ppqString).foregroundStyle(.secondary)
-                        Button("Edit") {
-                            randomStringDraft = options.ppqString
-                            showingRandomString = true
-                        }
-                    }
-                    NavigationLink {
-                        FeatherReplacementRulesView(title: "标识符替换规则", values: $options.identifiers)
-                    } label: {
-                        Label("标识符替换规则", systemImage: "person.text.rectangle")
-                    }
-                    NavigationLink {
-                        FeatherReplacementRulesView(title: "应用名称替换规则", values: $options.displayNames)
-                    } label: {
-                        Label("应用名称替换规则", systemImage: "character.cursor.ibeam")
-                    }
-                } header: {
-                    Text("保护")
-                } footer: {
-                    Text("启用保护后会为应用标识符添加随机字符串，以降低 Apple ID 被标记的风险。替换规则按原应用标识符或名称匹配。")
-                }
-            }
-
-            Section("一般") {
-                Picker(selection: $options.appAppearance) {
-                    ForEach(FeatherSigningOptions.AppAppearance.allCases, id: \.self) {
-                        Text($0.localizedDescription).tag($0)
-                    }
-                } label: {
-                    Label("外观", systemImage: "paintpalette")
-                }
-                Picker(selection: $options.minimumAppRequirement) {
-                    ForEach(FeatherSigningOptions.MinimumAppRequirement.allCases, id: \.self) {
-                        Text($0.localizedDescription).tag($0)
-                    }
-                } label: {
-                    Label("最低版本要求", systemImage: "ruler")
-                }
-            }
-
-            Section {
-                Picker(selection: $options.signingOption) {
-                    ForEach(FeatherSigningOptions.SigningOption.allCases, id: \.self) {
-                        Text($0.localizedDescription).tag($0)
-                    }
-                } label: {
-                    Label("签名类型", systemImage: "signature")
-                }
-            }
-
-            if temporaryOptions == nil {
-                Section("插件") {
-                    Picker("注入路径", selection: $options.injectPath) {
-                        ForEach(FeatherSigningOptions.InjectPath.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                    }
-                    .pickerStyle(.automatic)
-                    Picker("注入目录", selection: $options.injectFolder) {
-                        ForEach(FeatherSigningOptions.InjectFolder.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                    }
-                    toggle("注入到扩展", systemImage: "syringe", value: \.injectIntoExtensions)
-                    if options.injectionFiles.isEmpty {
-                        Text("未选择文件。").font(.footnote).foregroundStyle(.secondary)
-                    } else {
-                        ForEach(options.injectionFiles, id: \.absoluteString) { url in
-                            Text(url.lastPathComponent)
-                                .swipeActions {
-                                    Button(role: .destructive) {
-                                        SigningService.removeInjection(url)
-                                        options.injectionFiles.removeAll { $0 == url }
-                                    } label: {
-                                        Label("Delete", systemImage: "trash")
-                                    }
-                                }
-                        }
-                    }
-                    Button {
-                        importingDylibs = true
-                    } label: {
-                        Label("添加 Dylib", systemImage: "plus")
-                    }
-                }
-            }
-
-            Section("应用特性") {
-                toggle("文件共享", systemImage: "folder.badge.person.crop", value: \.fileSharing)
-                toggle("iTunes 文件共享", systemImage: "music.note.list", value: \.itunesFileSharing)
-                toggle("Pro Motion", systemImage: "speedometer", value: \.proMotion)
-                toggle("游戏模式", systemImage: "gamecontroller", value: \.gameMode)
-                toggle("iPad 全屏", systemImage: "ipad.landscape", value: \.ipadFullscreen)
-            }
-
-            Section {
-                toggle("移除 URL Scheme", systemImage: "ellipsis.curlybraces", value: \.removeURLScheme)
-                toggle("移除描述文件", systemImage: "doc.badge.gearshape", value: \.removeProvisioning)
-            } header: {
-                Text("删除")
-            } footer: {
-                Text("移除描述文件后，签名时不会将其嵌入 App 中，从而降低被检测的风险。")
-            }
-
-            Section {
-                toggle("强制本地化标题", systemImage: "character.bubble", value: \.changeLanguageFilesForCustomDisplayName)
-            } footer: {
-                Text("在默认情况下，应用的本地化标题保持不变。此选项将取消这一限制。")
-            }
-
-            Section("签名后配置") {
-                toggle("签名后安装", systemImage: "arrow.down.circle", value: \.post_installAppAfterSigned)
-                toggle("签名后删除", systemImage: "trash", value: \.post_deleteAppAfterSigned)
-            } footer: {
-                Text("签名后删除导入的应用以节省空间。")
-            }
-
-            Section {
-                toggle("合并授权 Entitlements", systemImage: "doc.plaintext", value: \.mergeEntitlements)
-                    .disabled(options.appEntitlementsFile != nil)
-            } footer: {
-                Text("此选项将自定义授权与正在签名的应用内嵌授权合并。")
-            }
-
-            Section("实验性") {
-                toggle("使用 ElleKit 替换 Substrate", systemImage: "pencil", value: \.experiment_replaceSubstrateWithEllekit)
-                toggle("停用 Liquid Glass", systemImage: "18.circle", value: \.experiment_disableLiquidGlass)
-                    .disabled(options.experiment_supportLiquidGlass)
-                toggle("启用 Liquid Glass", systemImage: "26.circle", value: \.experiment_supportLiquidGlass)
-                    .disabled(options.experiment_disableLiquidGlass)
-            } footer: {
-                Text("此选项强制应用启用 iOS 26 Liquid Glass。由于使用的框架不同，此选项不一定对所有应用有效。")
-            }
+            if temporaryOptions == nil { protectionSection }
+            generalSection
+            signingTypeSection
+            if temporaryOptions == nil { injectionSection }
+            appFeaturesSection
+            deletionSection
+            localizationSection
+            postSigningSection
+            entitlementsSection
+            experimentalSection
         }
         .navigationTitle(temporaryOptions == nil ? "签名选项" : "Properties")
         .navigationBarTitleDisplayMode(.inline)
