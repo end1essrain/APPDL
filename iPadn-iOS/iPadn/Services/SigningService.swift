@@ -58,6 +58,8 @@ enum SigningServiceError: LocalizedError {
     case invalidCertificate
     case invalidPassword
     case pkcs12ImportFailed(OSStatus)
+    case pkcs12ValidationTimedOut
+    case revokedCertificate
     case expiredCertificate
     case certificateProfileMismatch
     case bundleIdentifierNotAllowed
@@ -239,6 +241,54 @@ enum SigningService {
         return String(data: data, encoding: .utf8)
     }
 
+    /// Validates the P12 password and verifies that its private key matches a
+    /// DeveloperCertificates entry in the provisioning profile using Feather's
+    /// OpenSSL-backed Zsign implementation (including the legacy provider).
+    private static func validatePKCS12PairWithZsign(
+        p12URL: URL,
+        profileURL: URL,
+        password: String
+    ) throws {
+        let semaphore = DispatchSemaphore(value: 0)
+        let resultLock = NSLock()
+        var callbackStatus: Int32 = 2
+        var callbackError: String?
+
+        Zsign.checkRevokage(
+            provisionPath: profileURL.path,
+            p12Path: p12URL.path,
+            p12Password: password
+        ) { status, _, error in
+            resultLock.lock()
+            callbackStatus = status
+            callbackError = error
+            resultLock.unlock()
+            semaphore.signal()
+        }
+
+        guard semaphore.wait(timeout: .now() + 30) == .success else {
+            throw SigningServiceError.pkcs12ValidationTimedOut
+        }
+
+        resultLock.lock()
+        let status = callbackStatus
+        let error = callbackError
+        resultLock.unlock()
+
+        // checkCert reports this exact error when Zsign::Init cannot decrypt
+        // the P12, parse the profile, or pair its private key with a profile cert.
+        if error == "Unable to initialize certificate. Please check your password."
+            || error == "Error loading certificate" {
+            throw SigningServiceError.invalidPassword
+        }
+
+        // A callback after Zsign::Init means P12 decryption and key/certificate
+        // pairing succeeded. OCSP network errors are not import/parse failures.
+        if status == 1 {
+            throw SigningServiceError.revokedCertificate
+        }
+    }
+
     static func importCertificate(p12URL: URL, profileURL: URL, password: String) throws -> SigningCertificate {
         let p12Access = p12URL.startAccessingSecurityScopedResource()
         let profileAccess = profileURL.startAccessingSecurityScopedResource()
@@ -248,25 +298,20 @@ enum SigningService {
         }
 
         let p12Data = try Data(contentsOf: p12URL)
-        var importedItems: CFArray?
-        let options = [kSecImportExportPassphrase as String: password] as CFDictionary
-        let status = SecPKCS12Import(p12Data as CFData, options, &importedItems)
-        guard status == errSecSuccess else {
-            if status == errSecAuthFailed {
-                throw SigningServiceError.invalidPassword
-            }
-            throw SigningServiceError.pkcs12ImportFailed(status)
-        }
-        guard let identities = importedItems as? [[String: Any]],
-              let identityItem = identities.first,
-              let identityValue = identityItem[kSecImportItemIdentity as String] else {
-            throw SigningServiceError.invalidCertificate
-        }
-        // SecPKCS12Import guarantees this dictionary value is a SecIdentity.
-        // Avoid a conditional cast: Swift treats casts to this CoreFoundation type as always succeeding.
-        let identity = unsafeBitCast(identityValue as AnyObject, to: SecIdentity.self)
+        guard !p12Data.isEmpty else { throw SigningServiceError.invalidCertificate }
 
         let profileData = try Data(contentsOf: profileURL)
+        guard !profileData.isEmpty else { throw SigningServiceError.invalidCertificate }
+
+        // Use the same OpenSSL-backed Zsign parser as Feather. Zsign's PKCS#12
+        // loader enables OpenSSL's legacy provider before PKCS12_parse(), which
+        // supports older Apple-exported P12 encryption algorithms that
+        // SecPKCS12Import may reject with errSecDecode (-26275).
+        try validatePKCS12PairWithZsign(
+            p12URL: p12URL,
+            profileURL: profileURL,
+            password: password
+        )
         let profileObject: Any
         if let direct = try? PropertyListSerialization.propertyList(from: profileData, options: [], format: nil) {
             profileObject = direct
@@ -286,15 +331,9 @@ enum SigningService {
         }
         guard expiration > Date() else { throw SigningServiceError.expiredCertificate }
 
-        var identityCertificate: SecCertificate?
-        guard SecIdentityCopyCertificate(identity, &identityCertificate) == errSecSuccess,
-              let identityCertificate else {
-            throw SigningServiceError.invalidCertificate
-        }
-        let identityDER = SecCertificateCopyData(identityCertificate) as Data
-        guard profileCertificates.contains(identityDER) else {
-            throw SigningServiceError.certificateProfileMismatch
-        }
+        // Zsign's OpenSSL PKCS12_parse() already pairs the private key with
+        // one of the profile's DeveloperCertificates via X509_check_private_key.
+        // If no matching certificate exists, validation above fails.
 
         let entitlements = profile["Entitlements"] as? [String: Any] ?? [:]
         let applicationIdentifier = entitlements["application-identifier"] as? String
