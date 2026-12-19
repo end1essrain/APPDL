@@ -296,10 +296,12 @@ struct SigningView: View {
                     NavigationLink {
                         SigningCustomOptionsView(
                             ipaURL: selectedIPAURL,
-                            injectionURLs: injectionURLs,
+                            options: $temporarySigningOptions,
+                            injectionURLs: temporarySigningOptions.injectionFiles,
                             onImportDylibs: { importingDylibs = true },
                             onRemoveDylib: { url in
                                 SigningService.removeInjection(url)
+                                temporarySigningOptions.injectionFiles.removeAll { $0 == url }
                                 injectionURLs = SigningService.loadInjections()
                             }
                         )
@@ -1422,6 +1424,7 @@ private struct SigningPropertyEditorView: View {
 
 private struct SigningCustomOptionsView: View {
     let ipaURL: URL?
+    @Binding var options: FeatherSigningOptions
     let injectionURLs: [URL]
     let onImportDylibs: () -> Void
     let onRemoveDylib: (URL) -> Void
@@ -1442,12 +1445,12 @@ private struct SigningCustomOptionsView: View {
             }
             Section("应用组件") {
                 NavigationLink {
-                    SigningFrameworksAndPluginsView(ipaURL: ipaURL)
+                    SigningFrameworksAndPluginsView(ipaURL: ipaURL, options: $options)
                 } label: {
                     Label("框架与插件", systemImage: "puzzlepiece.extension")
                 }
                 NavigationLink {
-                    SigningEntitlementsPlaceholderView()
+                    SigningEntitlementsPlaceholderView(options: $options)
                 } label: {
                     Label("授权", systemImage: "checkmark.seal")
                 }
@@ -1501,8 +1504,8 @@ private struct SigningInjectedDylibsView: View {
 
 private struct SigningFrameworksAndPluginsView: View {
     let ipaURL: URL?
+    @Binding var options: FeatherSigningOptions
     @State private var paths: [String] = []
-    @StateObject private var manager = FeatherSigningOptionsManager.shared
 
     var body: some View {
         List {
@@ -1512,14 +1515,14 @@ private struct SigningFrameworksAndPluginsView: View {
             } else {
                 ForEach(paths, id: \.self) { path in
                     Toggle(path, isOn: Binding(
-                        get: { manager.options.removeFiles.contains(path) },
+                        get: { options.removeFiles.contains(path) },
                         set: { enabled in
                             if enabled {
-                                if !manager.options.removeFiles.contains(path) {
-                                    manager.options.removeFiles.append(path)
+                                if !options.removeFiles.contains(path) {
+                                    options.removeFiles.append(path)
                                 }
                             } else {
-                                manager.options.removeFiles.removeAll { $0 == path }
+                                options.removeFiles.removeAll { $0 == path }
                             }
                         }
                     ))
@@ -1549,12 +1552,12 @@ private struct SigningFrameworksAndPluginsView: View {
 }
 
 private struct SigningEntitlementsPlaceholderView: View {
-    @StateObject private var manager = FeatherSigningOptionsManager.shared
+    @Binding var options: FeatherSigningOptions
     @State private var importing = false
 
     var body: some View {
         Form {
-            if let url = manager.options.appEntitlementsFile {
+            if let url = options.appEntitlementsFile {
                 LabeledContent("当前授权文件", value: url.lastPathComponent)
             } else {
                 Text("尚未选择自定义授权文件").foregroundStyle(.secondary)
@@ -1580,7 +1583,7 @@ private struct SigningEntitlementsPlaceholderView: View {
             let destination = destinationDirectory.appendingPathComponent(source.lastPathComponent)
             try? FileManager.default.removeItem(at: destination)
             if (try? FileManager.default.copyItem(at: source, to: destination)) != nil {
-                manager.options.appEntitlementsFile = destination
+                options.appEntitlementsFile = destination
             }
         }
     }
