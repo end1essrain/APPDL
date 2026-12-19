@@ -297,7 +297,7 @@ struct RootView: View {
     private let searchDestination = Destination(id: .search, title: "搜索", symbol: "magnifyingglass", kind: .tabSearch)
     private let downloadsDestination = Destination(id: .downloads, title: "下载", symbol: "arrow.down.circle.fill", kind: .tabDownloads)
     private let packagesDestination = Destination(id: .packages, title: "应用包", symbol: "shippingbox.fill", kind: .tabPackages)
-    private let signingDestination = Destination(id: .signing, title: "签名", symbol: "checkmark.seal.fill", kind: .tabSigning)
+    private let signingDestination = Destination(id: .signing, title: "签名", symbol: "seal.fill", kind: .tabSigning)
     private let accountsDestination = Destination(id: .accounts, title: "设置", symbol: "gearshape.fill", kind: .tabAccount)
 
     /// The bottom bar follows the requested fixed order; 应用包 remains visible even when Pro Mode is off.
@@ -581,9 +581,18 @@ struct RootView: View {
         }
     }
     @ViewBuilder private func tabLabel(_ item: Destination) -> some View {
-        // Always provide a real SF Symbol. The old vector-icon path used an
-        // empty placeholder while attaching to UIKit's private tab-bar hierarchy.
-        Label(item.title, systemImage: item.symbol)
+        if item.id == .signing {
+            Label(item.title) {
+                Image(systemName: "seal.fill")
+                    .overlay {
+                        Image(systemName: "pencil")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(Color(.systemBackground))
+                    }
+            }
+        } else {
+            Label(item.title, systemImage: item.symbol)
+        }
     }
     @ViewBuilder private func page(_ id: TabID) -> some View {
         switch id {
