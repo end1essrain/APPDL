@@ -21,6 +21,7 @@ enum SigningWorkspace: Equatable {
 
 struct SigningView: View {
     @State private var workspace: SigningWorkspace
+    @State private var temporarySigningOptions = FeatherSigningOptionsManager.shared.options
     @State private var certificates: [SigningCertificate] = []
     @State private var selectedCertificateID: String?
     @AppStorage("signing.selectedCertificateID") private var persistedCertificateID = ""
@@ -309,7 +310,10 @@ struct SigningView: View {
 
                 Section("属性") {
                     NavigationLink {
-                        FeatherSigningOptionsView()
+                        FeatherSigningOptionsView(
+                            options: $temporarySigningOptions,
+                            temporaryOptions: FeatherSigningOptionsManager.shared.options
+                        )
                     } label: {
                         Label("属性", systemImage: "gearshape")
                     }
@@ -707,7 +711,7 @@ struct SigningView: View {
         let bundleID = customBundleID.trimmingCharacters(in: .whitespacesAndNewlines)
         let appName = customAppName.trimmingCharacters(in: .whitespacesAndNewlines)
         let version = customVersion.trimmingCharacters(in: .whitespacesAndNewlines)
-        let featherDefaults = FeatherSigningOptionsManager.shared.options
+        let featherDefaults = temporarySigningOptions
         let dylibsToInject = Array(Set(injectionURLs + featherDefaults.injectionFiles))
         let shouldInjectIntoExtensions = injectIntoExtensions
         let iconDataToApply = appIconData
