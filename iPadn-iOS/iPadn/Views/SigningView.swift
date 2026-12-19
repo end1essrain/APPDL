@@ -1069,180 +1069,198 @@ extension FeatherLocalizedDescribable where Self: RawRepresentable, RawValue == 
 // Copyright (C) Feather contributors. Used with authorization under the applicable
 // GPL-3.0 licensing grant. Original: https://github.com/claration/Feather.
 struct FeatherSigningOptionsView: View {
-    @StateObject private var manager = FeatherSigningOptionsManager.shared
+    @Binding private var options: FeatherSigningOptions
+    private let temporaryOptions: FeatherSigningOptions?
     @State private var importingDylibs = false
     @State private var showingRandomString = false
     @State private var randomStringDraft = ""
 
+    init() {
+        let manager = FeatherSigningOptionsManager.shared
+        _options = Binding(get: { manager.options }, set: { manager.options = $0 })
+        temporaryOptions = nil
+    }
+
+    init(options: Binding<FeatherSigningOptions>, temporaryOptions: FeatherSigningOptions? = nil) {
+        _options = options
+        self.temporaryOptions = temporaryOptions
+    }
+
     private func optionalText(_ keyPath: WritableKeyPath<FeatherSigningOptions, String?>) -> Binding<String> {
         Binding(
-            get: { manager.options[keyPath: keyPath] ?? "" },
-            set: { manager.options[keyPath: keyPath] = $0.isEmpty ? nil : $0 }
+            get: { options[keyPath: keyPath] ?? "" },
+            set: { options[keyPath: keyPath] = $0.isEmpty ? nil : $0 }
         )
+    }
+
+    private func toggle(_ title: String, systemImage: String, value: WritableKeyPath<FeatherSigningOptions, Bool>) -> some View {
+        Toggle(isOn: Binding(
+            get: { options[keyPath: value] },
+            set: { options[keyPath: value] = $0 }
+        )) {
+            Label(title, systemImage: systemImage)
+        }
     }
 
     var body: some View {
         Form {
-            Section("应用信息") {
-                TextField("应用名称", text: optionalText(\.appName))
-                TextField("标识符", text: optionalText(\.appIdentifier))
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                TextField("版本号", text: optionalText(\.appVersion))
-            }
-
-            Section {
-                Toggle("PPQ 保护", isOn: $manager.options.ppqProtection)
-                Toggle("动态保护", isOn: $manager.options.dynamicProtection)
-                HStack {
-                    Text("随机标识后缀")
-                    Spacer()
-                    Text(manager.options.ppqString)
-                        .foregroundStyle(.secondary)
-                    Button("修改") {
-                        randomStringDraft = manager.options.ppqString
-                        showingRandomString = true
+            if temporaryOptions == nil {
+                Section {
+                    toggle("PPQ Protection", systemImage: "shield", value: \.ppqProtection)
+                    toggle("Dynamic Protection", systemImage: "shield.lefthalf.filled", value: \.dynamicProtection)
+                    HStack {
+                        Text("Random Identifier Suffix")
+                        Spacer()
+                        Text(options.ppqString).foregroundStyle(.secondary)
+                        Button("Edit") {
+                            randomStringDraft = options.ppqString
+                            showingRandomString = true
+                        }
                     }
-                    .font(.subheadline)
+                    NavigationLink {
+                        FeatherReplacementRulesView(title: "Identifier Replacement Rules", values: $options.identifiers)
+                    } label: {
+                        Label("Identifier Replacement Rules", systemImage: "person.text.rectangle")
+                    }
+                    NavigationLink {
+                        FeatherReplacementRulesView(title: "App Name Replacement Rules", values: $options.displayNames)
+                    } label: {
+                        Label("App Name Replacement Rules", systemImage: "character.cursor.ibeam")
+                    }
+                } header: {
+                    Text("Protection")
+                } footer: {
+                    Text("Enabling protection appends a random string to bundle identifiers to help protect your Apple ID. Replacement rules are matched against the original app identifier or name.")
                 }
-                NavigationLink {
-                    FeatherReplacementRulesView(title: "标识符替换规则", values: $manager.options.identifiers)
-                } label: {
-                    Label("标识符替换规则", systemImage: "person.text.rectangle")
-                }
-                NavigationLink {
-                    FeatherReplacementRulesView(title: "应用名称替换规则", values: $manager.options.displayNames)
-                } label: {
-                    Label("应用名称替换规则", systemImage: "character.cursor.ibeam")
-                }
-            } header: {
-                Text("保护与自动替换")
-            } footer: {
-                Text("替换规则会在签名时按原应用标识符或名称匹配。保护选项涉及签名标识符修改，请确认描述文件允许对应的 App ID。")
             }
 
-            Section("通用") {
-                Picker("应用外观", selection: $manager.options.appAppearance) {
+            Section("General") {
+                Picker(selection: $options.appAppearance) {
                     ForEach(FeatherSigningOptions.AppAppearance.allCases, id: \.self) {
                         Text($0.localizedDescription).tag($0)
                     }
+                } label: {
+                    Label("Appearance", systemImage: "paintpalette")
                 }
-                Picker("最低系统版本", selection: $manager.options.minimumAppRequirement) {
+                Picker(selection: $options.minimumAppRequirement) {
                     ForEach(FeatherSigningOptions.MinimumAppRequirement.allCases, id: \.self) {
                         Text($0.localizedDescription).tag($0)
                     }
+                } label: {
+                    Label("Minimum Requirement", systemImage: "ruler")
                 }
-                Picker("签名类型", selection: $manager.options.signingOption) {
+            }
+
+            Section {
+                Picker(selection: $options.signingOption) {
                     ForEach(FeatherSigningOptions.SigningOption.allCases, id: \.self) {
                         Text($0.localizedDescription).tag($0)
                     }
+                } label: {
+                    Label("Signing Type", systemImage: "signature")
                 }
             }
 
-            Section("注入设置") {
-                Picker("注入路径", selection: $manager.options.injectPath) {
-                    ForEach(FeatherSigningOptions.InjectPath.allCases, id: \.self) {
-                        Text($0.rawValue).tag($0)
+            if temporaryOptions == nil {
+                Section("Tweaks") {
+                    Picker("Injection Path", selection: $options.injectPath) {
+                        ForEach(FeatherSigningOptions.InjectPath.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                     }
-                }
-                Picker("注入目录", selection: $manager.options.injectFolder) {
-                    ForEach(FeatherSigningOptions.InjectFolder.allCases, id: \.self) {
-                        Text($0.rawValue).tag($0)
+                    .pickerStyle(.automatic)
+                    Picker("Injection Folder", selection: $options.injectFolder) {
+                        ForEach(FeatherSigningOptions.InjectFolder.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                     }
-                }
-                Toggle("同时注入 App 扩展", isOn: $manager.options.injectIntoExtensions)
-                if manager.options.injectionFiles.isEmpty {
-                    Text("尚未添加插件文件").font(.footnote).foregroundStyle(.secondary)
-                } else {
-                    ForEach(manager.options.injectionFiles, id: \.absoluteString) { url in
-                        HStack {
-                            Image(systemName: "puzzlepiece.extension")
-                                .foregroundStyle(.secondary)
-                            Text(url.lastPathComponent).lineLimit(1)
-                            Spacer()
-                            Button(role: .destructive) {
-                                SigningService.removeInjection(url)
-                                manager.options.injectionFiles.removeAll { $0 == url }
-                            } label: {
-                                Image(systemName: "trash")
-                            }
-                            .buttonStyle(.borderless)
+                    toggle("Inject into Extensions", systemImage: "syringe", value: \.injectIntoExtensions)
+                    if options.injectionFiles.isEmpty {
+                        Text("No files chosen.").font(.footnote).foregroundStyle(.secondary)
+                    } else {
+                        ForEach(options.injectionFiles, id: \.absoluteString) { url in
+                            Text(url.lastPathComponent)
+                                .swipeActions {
+                                    Button(role: .destructive) {
+                                        SigningService.removeInjection(url)
+                                        options.injectionFiles.removeAll { $0 == url }
+                                    } label: {
+                                        Label("Delete", systemImage: "trash")
+                                    }
+                                }
                         }
                     }
-                }
-                Button {
-                    importingDylibs = true
-                } label: {
-                    Label("添加 Dylib", systemImage: "plus")
-                }
-            }
-
-            Section("应用功能") {
-                Toggle("文件共享", isOn: $manager.options.fileSharing)
-                Toggle("iTunes 文件共享", isOn: $manager.options.itunesFileSharing)
-                Toggle("ProMotion", isOn: $manager.options.proMotion)
-                Toggle("游戏模式", isOn: $manager.options.gameMode)
-                Toggle("iPad 全屏", isOn: $manager.options.ipadFullscreen)
-            }
-
-            Section("移除与修改") {
-                Toggle("移除 URL Scheme", isOn: $manager.options.removeURLScheme)
-                Toggle("移除内嵌描述文件", isOn: $manager.options.removeProvisioning)
-                Toggle("自定义名称同步修改本地化文件", isOn: $manager.options.changeLanguageFilesForCustomDisplayName)
-                NavigationLink {
-                    FeatherRemovalRulesView(paths: $manager.options.removeFiles)
-                } label: {
-                    Label("框架与插件移除规则", systemImage: "folder.badge.minus")
+                    Button {
+                        importingDylibs = true
+                    } label: {
+                        Label("Add Dylib", systemImage: "plus")
+                    }
                 }
             }
 
-            Section("授权") {
-                Toggle("合并授权 Entitlements", isOn: $manager.options.mergeEntitlements)
-                if let url = manager.options.appEntitlementsFile {
-                    Text(url.lastPathComponent).font(.footnote).foregroundStyle(.secondary)
-                } else {
-                    Text("尚未选择自定义授权文件").font(.footnote).foregroundStyle(.secondary)
-                }
+            Section("App Features") {
+                toggle("File Sharing", systemImage: "folder.badge.person.crop", value: \.fileSharing)
+                toggle("iTunes File Sharing", systemImage: "music.note.list", value: \.itunesFileSharing)
+                toggle("Pro Motion", systemImage: "speedometer", value: \.proMotion)
+                toggle("Game Mode", systemImage: "gamecontroller", value: \.gameMode)
+                toggle("iPad Fullscreen", systemImage: "ipad.landscape", value: \.ipadFullscreen)
             }
 
-            Section("签名后操作") {
-                Toggle("签名后安装", isOn: $manager.options.post_installAppAfterSigned)
-                Toggle("签名后删除原始应用", isOn: $manager.options.post_deleteAppAfterSigned)
+            Section {
+                toggle("Remove URL Scheme", systemImage: "ellipsis.curlybraces", value: \.removeURLScheme)
+                toggle("Remove Provisioning", systemImage: "doc.badge.gearshape", value: \.removeProvisioning)
+            } header: {
+                Text("Removal")
+            } footer: {
+                Text("Removing the provisioning file excludes embedded.mobileprovision from the signed app to help prevent detection.")
             }
 
-            Section("实验功能") {
-                Toggle("替换 Substrate 为 ElleKit", isOn: $manager.options.experiment_replaceSubstrateWithEllekit)
-                Toggle("启用 Liquid Glass", isOn: $manager.options.experiment_supportLiquidGlass)
-                    .disabled(manager.options.experiment_disableLiquidGlass)
-                Toggle("停用 Liquid Glass", isOn: $manager.options.experiment_disableLiquidGlass)
-                    .disabled(manager.options.experiment_supportLiquidGlass)
+            Section {
+                toggle("Force Localize", systemImage: "character.bubble", value: \.changeLanguageFilesForCustomDisplayName)
+            } footer: {
+                Text("By default, localized app titles are not changed. This option overrides that behavior.")
+            }
+
+            Section("Post Signing") {
+                toggle("Install After Signing", systemImage: "arrow.down.circle", value: \.post_installAppAfterSigned)
+                toggle("Delete After Signing", systemImage: "trash", value: \.post_deleteAppAfterSigned)
+            } footer: {
+                Text("This deletes your imported application after signing to save storage space.")
+            }
+
+            Section {
+                toggle("Merge Entitlements", systemImage: "doc.plaintext", value: \.mergeEntitlements)
+                    .disabled(options.appEntitlementsFile != nil)
+            } footer: {
+                Text("This option merges entitlements with the embedded entitlements from the app you're signing.")
+            }
+
+            Section("Experiments") {
+                toggle("Replace Substrate with ElleKit", systemImage: "pencil", value: \.experiment_replaceSubstrateWithEllekit)
+                toggle("Disable Liquid Glass", systemImage: "18.circle", value: \.experiment_disableLiquidGlass)
+                    .disabled(options.experiment_supportLiquidGlass)
+                toggle("Enable Liquid Glass", systemImage: "26.circle", value: \.experiment_supportLiquidGlass)
+                    .disabled(options.experiment_disableLiquidGlass)
+            } footer: {
+                Text("This option force converts apps to use the iOS 26 Liquid Glass redesign. It may not work for all applications due to differing frameworks.")
             }
         }
-        .navigationTitle("签名默认配置")
+        .navigationTitle(temporaryOptions == nil ? "Signing Options" : "Properties")
         .navigationBarTitleDisplayMode(.inline)
         .fileImporter(
             isPresented: $importingDylibs,
-            allowedContentTypes: [UTType(filenameExtension: "dylib") ?? .data],
+            allowedContentTypes: [UTType(filenameExtension: "dylib") ?? .data, UTType(filenameExtension: "deb") ?? .data],
             allowsMultipleSelection: true
         ) { result in
-            switch result {
-            case .failure:
-                break
-            case .success(let urls):
-                for url in urls {
-                    if let stored = try? SigningService.importDylib(from: url),
-                       !manager.options.injectionFiles.contains(stored) {
-                        manager.options.injectionFiles.append(stored)
-                    }
+            guard case .success(let urls) = result else { return }
+            for url in urls {
+                if let stored = try? SigningService.importDylib(from: url), !options.injectionFiles.contains(stored) {
+                    options.injectionFiles.append(stored)
                 }
             }
         }
-        .alert("随机标识后缀", isPresented: $showingRandomString) {
-            TextField("后缀", text: $randomStringDraft)
-            Button("取消", role: .cancel) {}
-            Button("保存") {
+        .alert("Random Identifier Suffix", isPresented: $showingRandomString) {
+            TextField("Suffix", text: $randomStringDraft)
+            Button("Cancel", role: .cancel) {}
+            Button("Save") {
                 let value = randomStringDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !value.isEmpty { manager.options.ppqString = value }
+                if !value.isEmpty { options.ppqString = value }
             }
         }
     }
