@@ -493,11 +493,43 @@ enum SigningService {
             }
         }
 
+        // IPA archives normally contain Payload/<App>.app, but do not assume
+        // that the Payload directory entry is present or that the app is its
+        // immediate child. Some valid archives omit explicit directory records
+        // or nest the application bundle under an extra directory.
         let payload = work.appendingPathComponent("Payload", isDirectory: true)
-        let applications = (try? FileManager.default.contentsOfDirectory(
-            at: payload, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]
-        ))?.filter { $0.pathExtension == "app" } ?? []
-        guard let appURL = applications.first else { throw SigningServiceError.invalidIPA }
+        let fileManager = FileManager.default
+        var applicationCandidates: [URL] = []
+
+        if let enumerator = fileManager.enumerator(
+            at: work,
+            includingPropertiesForKeys: [.isDirectoryKey],
+            options: [.skipsHiddenFiles]
+        ) {
+            for case let candidate as URL in enumerator {
+                guard candidate.pathExtension.lowercased() == "app" else { continue }
+                let infoURL = candidate.appendingPathComponent("Info.plist")
+                guard let info = NSDictionary(contentsOf: infoURL),
+                      let executableName = info["CFBundleExecutable"] as? String,
+                      !executableName.isEmpty,
+                      fileManager.fileExists(atPath: candidate.appendingPathComponent(executableName).path) else {
+                    continue
+                }
+                applicationCandidates.append(candidate)
+            }
+        }
+
+        let payloadPath = payload.standardizedFileURL.path + "/"
+        applicationCandidates.sort { lhs, rhs in
+            let lhsInPayload = lhs.standardizedFileURL.path.hasPrefix(payloadPath)
+            let rhsInPayload = rhs.standardizedFileURL.path.hasPrefix(payloadPath)
+            if lhsInPayload != rhsInPayload { return lhsInPayload }
+            let lhsDepth = lhs.pathComponents.count
+            let rhsDepth = rhs.pathComponents.count
+            if lhsDepth != rhsDepth { return lhsDepth < rhsDepth }
+            return lhs.lastPathComponent.localizedCaseInsensitiveCompare(rhs.lastPathComponent) == .orderedAscending
+        }
+        guard let appURL = applicationCandidates.first else { throw SigningServiceError.invalidIPA }
         try applyOptions(options, to: appURL)
         try removeComponents(removeFiles, from: appURL)
         if let appIconData {
