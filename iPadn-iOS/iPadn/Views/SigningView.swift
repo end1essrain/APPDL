@@ -1,7 +1,6 @@
 import SwiftUI
 import UniformTypeIdentifiers
 import UIKit
-import PhotosUI
 import ZIPFoundation
 
 enum SigningWorkspace: Equatable {
@@ -52,7 +51,6 @@ struct SigningView: View {
     @State private var importingDylibs = false
     @State private var appIconData: Data?
     @State private var originalAppIconURL: URL?
-    @State private var selectedAppIconPhoto: PhotosPickerItem?
     @AppStorage("signing.options.injectIntoExtensions") private var injectIntoExtensions = false
     @AppStorage("signing.options.fileSharing") private var fileSharing = false
     @AppStorage("signing.options.itunesFileSharing") private var itunesFileSharing = false
@@ -227,11 +225,6 @@ struct SigningView: View {
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
-                        Spacer()
-                        PhotosPicker(selection: $selectedAppIconPhoto, matching: .images, photoLibrary: .shared()) {
-                            Label("从相册选择", systemImage: "photo")
-                        }
-                        .disabled(selectedIPAURL == nil || isSigning)
                     }
                     if selectedApp == nil {
                         Button("选择 IPA", systemImage: "folder") {
@@ -568,21 +561,6 @@ struct SigningView: View {
                 loadOriginalAppIcon(from: selectedIPAURL)
             }
         }
-        .onChange(of: selectedAppIconPhoto) { item in
-            guard let item else { return }
-            Task {
-                do {
-                    guard let data = try await item.loadTransferable(type: Data.self),
-                          UIImage(data: data) != nil else {
-                        errorMessage = "无法读取所选照片。"
-                        return
-                    }
-                    appIconData = data
-                } catch {
-                    errorMessage = error.localizedDescription
-                }
-            }
-        }
         .onChange(of: selectedCertificateID) { newValue in
             if let newValue {
                 persistedCertificateID = newValue
@@ -599,7 +577,6 @@ struct SigningView: View {
             loadOriginalAppIcon(from: url)
             temporarySigningOptions = FeatherSigningOptionsManager.shared.options
             appIconData = nil
-            selectedAppIconPhoto = nil
             customBundleID = ""
             customAppName = ""
             customVersion = ""
@@ -718,8 +695,7 @@ struct SigningView: View {
                 loadOriginalAppIcon(from: url)
                 temporarySigningOptions = FeatherSigningOptionsManager.shared.options
                 appIconData = nil
-                selectedAppIconPhoto = nil
-                customBundleID = ""
+                    customBundleID = ""
                 customAppName = ""
                 customVersion = ""
                 signedIPAURL = nil
