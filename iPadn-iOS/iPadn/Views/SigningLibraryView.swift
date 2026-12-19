@@ -68,6 +68,7 @@ struct SigningLibraryView: View {
                             } label: {
                                 Label("删除", systemImage: "trash")
                             }
+                            .tint(.red)
                         }
                         .contextMenu {
                             ShareLink(item: url) {
@@ -169,13 +170,14 @@ struct SigningLibraryDetailView: View {
     var onSelectIPA: (URL) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var app: StoreApp?
+    @State private var iconURL: URL?
     @State private var errorMessage: String?
 
     var body: some View {
         List {
             Section {
                 HStack(spacing: 14) {
-                    AppIcon(url: app?.iconURL, size: 68)
+                    AppIcon(url: iconURL ?? app?.iconURL, size: 68)
                     VStack(alignment: .leading, spacing: 5) {
                         Text(app?.name ?? url.deletingPathExtension().lastPathComponent)
                             .font(.title3.weight(.semibold))
@@ -216,6 +218,7 @@ struct SigningLibraryDetailView: View {
         .task {
             do { app = try PackageService.inspect(url) }
             catch { errorMessage = error.localizedDescription }
+            iconURL = SigningLibraryIconCache.iconURL(for: url)
         }
         .alert("读取 IPA", isPresented: Binding(
             get: { errorMessage != nil },
@@ -236,6 +239,7 @@ private struct SigningLibraryRow: View {
     let mode: SigningLibraryMode
     let onSign: (URL) -> Void
     @State private var app: StoreApp?
+    @State private var iconURL: URL?
 
     var body: some View {
         HStack(spacing: 14) {
@@ -243,7 +247,7 @@ private struct SigningLibraryRow: View {
                 SigningLibraryDetailView(url: url, onSelectIPA: onSign)
             } label: {
                 HStack(spacing: 14) {
-                    AppIcon(url: app?.iconURL, size: 56)
+                    AppIcon(url: iconURL ?? app?.iconURL, size: 56)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(app?.name ?? url.deletingPathExtension().lastPathComponent)
                             .font(.body.weight(.semibold))
@@ -259,17 +263,40 @@ private struct SigningLibraryRow: View {
                 }
             }
             if mode == .unsigned {
-                Button("签名", systemImage: "signature") {
+                Button {
                     onSign(url)
+                } label: {
+                    Text("签名")
+                        .frame(width: 64, alignment: .center)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.small)
-                .padding(.trailing, 8)
+                .padding(.trailing, 4)
                 .accessibilityIdentifier("signing.library.sign.\(url.lastPathComponent)")
             }
         }
         .task {
             if app == nil { app = try? PackageService.inspect(url) }
+            iconURL = SigningLibraryIconCache.iconURL(for: url)
+        }
+    }
+}
+
+
+/// Extract and cache the app's real primary icon from the IPA itself.
+private enum SigningLibraryIconCache {
+    static func iconURL(for ipa: URL) -> URL? {
+        let directory = SigningService.rootDirectory.appendingPathComponent("LibraryIcons", isDirectory: true)
+        let destination = directory.appendingPathComponent(ipa.lastPathComponent + ".png")
+        if FileManager.default.fileExists(atPath: destination.path) { return destination }
+        guard let data = try? PackageIconService.png(from: ipa), !data.isEmpty else { return nil }
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try data.write(to: destination, options: .atomic)
+            return destination
+        } catch {
+            return nil
         }
     }
 }
