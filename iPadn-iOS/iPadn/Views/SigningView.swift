@@ -27,12 +27,8 @@ struct SigningView: View {
     @State private var selectedCertificateID: String?
     @AppStorage("signing.selectedCertificateID") private var persistedCertificateID = ""
     @State private var certificatePassword = ""
-    @State private var pendingP12URL: URL?
-    @State private var pendingProfileURL: URL?
-    @State private var pendingScopedURLs: [URL] = []
-    @State private var importingCertificate = false
+    @State private var showingAddCertificateSheet = false
     @State private var importingIPA = false
-    @State private var showingPasswordSheet = false
     @AppStorage("signing.selectedIPAPath") private var selectedIPAPath = ""
     @State private var selectedApp: StoreApp?
     @AppStorage("signing.customBundleID") private var customBundleID = ""
@@ -199,7 +195,7 @@ struct SigningView: View {
                     }
     
                     Button("导入证书", systemImage: "plus") {
-                        importingCertificate = true
+                        showingAddCertificateSheet = true
                     }
                     .accessibilityIdentifier("signing.importCertificate")
                 } header: {
@@ -453,13 +449,6 @@ struct SigningView: View {
         .navigationTitle(workspace.title)
         .navigationBarTitleDisplayMode(.large)
         .fileImporter(
-            isPresented: $importingCertificate,
-            allowedContentTypes: [.data],
-            allowsMultipleSelection: true
-        ) { result in
-            handleCertificateSelection(result)
-        }
-        .fileImporter(
             isPresented: $importingIPA,
             allowedContentTypes: [UTType(filenameExtension: "ipa") ?? .data],
             allowsMultipleSelection: false
@@ -473,7 +462,17 @@ struct SigningView: View {
         ) { result in
             handleDylibSelection(result)
         }
-.sheet(isPresented: $showingSignedInstall) {
+.sheet(isPresented: $showingAddCertificateSheet) {
+            SigningCertificateAddView { certificate in
+                reloadCertificates()
+                selectedCertificateID = certificate.id
+                persistedCertificateID = certificate.id
+                certificatePassword = SigningService.password(for: certificate.id) ?? ""
+                signedIPAURL = nil
+                signedApp = nil
+            }
+        }
+        .sheet(isPresented: $showingSignedInstall) {
             if let signedIPAURL, let signedApp {
                 PackageInstallationView(
                     job: DownloadJob(app: signedApp, status: .completed),
@@ -482,38 +481,6 @@ struct SigningView: View {
                 .environmentObject(store)
                 .environmentObject(manager)
             }
-        }
-        .sheet(isPresented: $showingPasswordSheet, onDismiss: releasePendingAccess) {
-            NavigationStack {
-                Form {
-                    Section("P12 证书密码") {
-                        SecureField("输入证书密码", text: $certificatePassword)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                    }
-                    Section {
-                        Text("请使用与 .mobileprovision 描述文件匹配的开发者证书。")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .navigationTitle("导入签名证书")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("取消") {
-                            showingPasswordSheet = false
-                        }
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("导入") {
-                            importCertificate()
-                        }
-                        .disabled(pendingP12URL == nil || pendingProfileURL == nil)
-                    }
-                }
-            }
-            .presentationDetents([.medium])
         }
         .alert("签名", isPresented: Binding(
             get: { errorMessage != nil },
@@ -634,51 +601,6 @@ struct SigningView: View {
         if let selectedCertificateID {
             certificatePassword = SigningService.password(for: selectedCertificateID) ?? ""
         }
-    }
-
-    private func handleCertificateSelection(_ result: Result<[URL], Error>) {
-        switch result {
-        case .failure(let error):
-            errorMessage = error.localizedDescription
-        case .success(let urls):
-            let p12 = urls.first { $0.pathExtension.lowercased() == "p12" }
-            let profile = urls.first { $0.pathExtension.lowercased() == "mobileprovision" }
-            guard let p12, let profile else {
-                errorMessage = "请同时选择一个 .p12 文件和一个 .mobileprovision 文件。"
-                return
-            }
-            pendingScopedURLs = [p12, profile]
-            pendingScopedURLs.forEach { _ = $0.startAccessingSecurityScopedResource() }
-            pendingP12URL = p12
-            pendingProfileURL = profile
-            certificatePassword = ""
-            showingPasswordSheet = true
-        }
-    }
-
-    private func importCertificate() {
-        guard let p12 = pendingP12URL, let profile = pendingProfileURL else { return }
-        do {
-            let certificate = try SigningService.importCertificate(
-                p12URL: p12,
-                profileURL: profile,
-                password: certificatePassword
-            )
-            reloadCertificates()
-            selectedCertificateID = certificate.id
-            signedIPAURL = nil
-            signedApp = nil
-            showingPasswordSheet = false
-        } catch {
-            errorMessage = error.localizedDescription
-        }
-    }
-
-    private func releasePendingAccess() {
-        pendingScopedURLs.forEach { $0.stopAccessingSecurityScopedResource() }
-        pendingScopedURLs.removeAll()
-        pendingP12URL = nil
-        pendingProfileURL = nil
     }
 
     private func handleDylibSelection(_ result: Result<[URL], Error>) {
@@ -1619,5 +1541,147 @@ private struct SigningEntitlementsPlaceholderView: View {
                 options.appEntitlementsFile = destination
             }
         }
+    }
+}
+
+
+// Feather certificate import flow adapted to iPadn's local SigningService.
+// Copyright (C) Feather contributors. See https://github.com/claration/Feather.
+private struct SigningCertificateAddView: View {
+    @Environment(\.dismiss) private var dismiss
+    let onImported: (SigningCertificate) -> Void
+
+    @State private var p12URL: URL?
+    @State private var profileURL: URL?
+    @State private var p12Password = ""
+    @State private var nickname = ""
+    @State private var importingP12 = false
+    @State private var importingProfile = false
+    @State private var isSaving = false
+    @State private var errorMessage: String?
+
+    private var canSave: Bool { p12URL != nil && profileURL != nil && !isSaving }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("文件") {
+                    importRow(title: "导入证书文件", file: p12URL) {
+                        importingP12 = true
+                    }
+                    importRow(title: "导入描述文件", file: profileURL) {
+                        importingProfile = true
+                    }
+                }
+                Section {
+                    SecureField("输入密码", text: $p12Password)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                } header: {
+                    Text("密码")
+                } footer: {
+                    Text("输入你的私钥的密码。没有密码则留空。")
+                }
+                Section {
+                    TextField("昵称（可选）", text: $nickname)
+                        .textInputAutocapitalization(.words)
+                }
+            }
+            .navigationTitle("新证书")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button { dismiss() } label: {
+                        Image(systemName: "xmark")
+                    }
+                    .accessibilityLabel("关闭")
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(isSaving ? "保存中…" : "保存") {
+                        saveCertificate()
+                    }
+                    .disabled(!canSave)
+                }
+            }
+        }
+        .fileImporter(
+            isPresented: $importingP12,
+            allowedContentTypes: [UTType(filenameExtension: "p12") ?? .data],
+            allowsMultipleSelection: false
+        ) { result in
+            handleFileResult(result, isProfile: false)
+        }
+        .fileImporter(
+            isPresented: $importingProfile,
+            allowedContentTypes: [UTType(filenameExtension: "mobileprovision") ?? .data],
+            allowsMultipleSelection: false
+        ) { result in
+            handleFileResult(result, isProfile: true)
+        }
+        .alert("证书导入失败", isPresented: Binding(
+            get: { errorMessage != nil },
+            set: { if !$0 { errorMessage = nil } }
+        )) {
+            Button("好", role: .cancel) { errorMessage = nil }
+        } message: {
+            Text(errorMessage ?? "")
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
+
+    @ViewBuilder
+    private func importRow(title: String, file: URL?, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack {
+                Text(file?.lastPathComponent ?? title)
+                    .foregroundStyle(file == nil ? Color.accentColor : Color.secondary)
+                    .lineLimit(1)
+                Spacer(minLength: 8)
+                if file != nil {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(file != nil)
+    }
+
+    private func handleFileResult(_ result: Result<[URL], Error>, isProfile: Bool) {
+        switch result {
+        case .failure(let error):
+            errorMessage = error.localizedDescription
+        case .success(let urls):
+            guard let url = urls.first else { return }
+            let expected = isProfile ? "mobileprovision" : "p12"
+            guard url.pathExtension.lowercased() == expected else {
+                errorMessage = isProfile ? "请选择 .mobileprovision 描述文件。" : "请选择 .p12 证书文件。"
+                return
+            }
+            if isProfile { profileURL = url } else { p12URL = url }
+        }
+    }
+
+    private func saveCertificate() {
+        guard let p12URL, let profileURL else { return }
+        isSaving = true
+        do {
+            let certificate = try SigningService.importCertificate(
+                p12URL: p12URL,
+                profileURL: profileURL,
+                password: p12Password
+            )
+            let customName = nickname.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !customName.isEmpty {
+                try SigningService.renameCertificate(certificate, to: customName)
+            }
+            onImported(certificate)
+            dismiss()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        isSaving = false
     }
 }
