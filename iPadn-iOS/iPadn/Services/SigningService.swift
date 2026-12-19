@@ -421,11 +421,11 @@ enum SigningService {
 
     static func signIPA(at sourceURL: URL, with certificate: SigningCertificate, password: String, customIdentifier: String = "", customName: String = "", customVersion: String = "", options: SigningOptions = SigningOptions(), injectionURLs: [URL] = [], injectIntoExtensions: Bool = false, appIconData: Data? = nil, removeFiles: [String] = []) throws -> URL {
         guard !certificate.isExpired else { throw SigningServiceError.expiredCertificate }
-        let normalizedIdentifier = customIdentifier.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !normalizedIdentifier.isEmpty,
-           !profileAllowsBundleIdentifier(normalizedIdentifier, for: certificate) {
-            throw SigningServiceError.bundleIdentifierNotAllowed
-        }
+        // Feather does not pre-reject a custom Bundle ID against the profile's
+        // application-identifier string. Zsign rewrites the app identifier and
+        // builds signing entitlements from the provisioning profile. Keep the
+        // same behavior here; the previous local wildcard/prefix check rejected
+        // valid profiles and identifiers that Feather signs successfully.
         let sourceAccess = sourceURL.startAccessingSecurityScopedResource()
         defer { if sourceAccess { sourceURL.stopAccessingSecurityScopedResource() } }
 
