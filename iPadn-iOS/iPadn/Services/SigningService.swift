@@ -57,6 +57,7 @@ struct SigningOptions: Sendable {
 enum SigningServiceError: LocalizedError {
     case invalidCertificate
     case invalidPassword
+    case pkcs12ImportFailed(OSStatus)
     case expiredCertificate
     case certificateProfileMismatch
     case bundleIdentifierNotAllowed
@@ -70,7 +71,10 @@ enum SigningServiceError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalidCertificate: return "描述文件无效或无法读取。"
-        case .invalidPassword: return "P12 密码错误，或证书文件无效。"
+        case .invalidPassword: return "P12 密码错误。请确认导入的是包含私钥的 .p12 文件。"
+        case .pkcs12ImportFailed(let status):
+            let detail = SecCopyErrorMessageString(status, nil) as String? ?? "未知 Security 错误"
+            return "P12 读取失败（\(status)）：\(detail)"
         case .expiredCertificate: return "该签名证书已过期。"
         case .certificateProfileMismatch: return "P12 中的开发者证书与描述文件不匹配，请导入正确的证书组合。"
         case .bundleIdentifierNotAllowed: return "当前描述文件不允许使用这个 Bundle ID，请检查 App ID 或更换描述文件。"
@@ -247,19 +251,29 @@ enum SigningService {
         var importedItems: CFArray?
         let options = [kSecImportExportPassphrase as String: password] as CFDictionary
         let status = SecPKCS12Import(p12Data as CFData, options, &importedItems)
-        guard status == errSecSuccess,
-              let identities = importedItems as? [[String: Any]],
+        guard status == errSecSuccess else {
+            if status == errSecAuthFailed || status == errSecDecode {
+                throw SigningServiceError.invalidPassword
+            }
+            throw SigningServiceError.pkcs12ImportFailed(status)
+        }
+        guard let identities = importedItems as? [[String: Any]],
               let identityItem = identities.first,
-              let identity = identityItem[kSecImportItemIdentity as String] as! SecIdentity? else {
-            throw SigningServiceError.invalidPassword
+              let identity = identityItem[kSecImportItemIdentity as String] as? SecIdentity else {
+            throw SigningServiceError.invalidCertificate
         }
 
         let profileData = try Data(contentsOf: profileURL)
-        guard let xmlRange = profileData.range(of: Data("<?xml".utf8)) else {
+        let profileObject: Any
+        if let direct = try? PropertyListSerialization.propertyList(from: profileData, options: [], format: nil) {
+            profileObject = direct
+        } else if let xmlRange = profileData.range(of: Data("<?xml".utf8)) {
+            let xmlData = profileData.subdata(in: xmlRange.lowerBound..<profileData.endIndex)
+            profileObject = try PropertyListSerialization.propertyList(from: xmlData, options: [], format: nil)
+        } else {
             throw SigningServiceError.invalidCertificate
         }
-        let xmlData = profileData.subdata(in: xmlRange.lowerBound..<profileData.endIndex)
-        guard let profile = try PropertyListSerialization.propertyList(from: xmlData, options: [], format: nil) as? [String: Any],
+        guard let profile = profileObject as? [String: Any],
               let expiration = profile["ExpirationDate"] as? Date,
               let team = (profile["TeamIdentifier"] as? [String])?.first,
               let uuid = profile["UUID"] as? String,
