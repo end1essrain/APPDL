@@ -175,7 +175,7 @@ struct SigningLibraryDetailView: View {
     let url: URL
     var onSelectIPA: (URL) -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var app: StoreApp?
+    @State private var app: SigningAppInfo?
     @State private var iconURL: URL?
     @State private var errorMessage: String?
 
@@ -183,7 +183,7 @@ struct SigningLibraryDetailView: View {
         List {
             Section {
                 HStack(spacing: 14) {
-                    AppIcon(url: iconURL ?? app?.iconURL, size: 68)
+                    AppIcon(url: iconURL, size: 68)
                     VStack(alignment: .leading, spacing: 5) {
                         Text(app?.name ?? url.deletingPathExtension().lastPathComponent)
                             .font(.title3.weight(.semibold))
@@ -224,7 +224,7 @@ struct SigningLibraryDetailView: View {
         .navigationTitle("IPA 详情")
         .navigationBarTitleDisplayMode(.inline)
         .task {
-            do { app = try PackageService.inspect(url) }
+            do { app = try SigningIPAInspector.inspect(url) }
             catch { errorMessage = error.localizedDescription }
             iconURL = SigningLibraryIconCache.iconURL(for: url)
         }
@@ -246,7 +246,7 @@ private struct SigningLibraryRow: View {
     let url: URL
     let mode: SigningLibraryMode
     let onSign: (URL) -> Void
-    @State private var app: StoreApp?
+    @State private var app: SigningAppInfo?
     @State private var iconURL: URL?
     @State private var showingDetail = false
 
@@ -256,7 +256,7 @@ private struct SigningLibraryRow: View {
                 showingDetail = true
             } label: {
                 HStack(spacing: 14) {
-                    AppIcon(url: iconURL ?? app?.iconURL, size: 56)
+                    AppIcon(url: iconURL, size: 56)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(app?.name ?? url.deletingPathExtension().lastPathComponent)
                             .font(.body.weight(.semibold))
@@ -293,7 +293,7 @@ private struct SigningLibraryRow: View {
             SigningLibraryDetailView(url: url, onSelectIPA: onSign)
         }
         .task {
-            if app == nil { app = try? PackageService.inspect(url) }
+            if app == nil { app = try? SigningIPAInspector.inspect(url) }
             iconURL = SigningLibraryIconCache.iconURL(for: url)
         }
     }
@@ -306,7 +306,7 @@ private enum SigningLibraryIconCache {
         let directory = SigningService.rootDirectory.appendingPathComponent("LibraryIcons", isDirectory: true)
         let destination = directory.appendingPathComponent(ipa.lastPathComponent + ".png")
         if FileManager.default.fileExists(atPath: destination.path) { return destination }
-        guard let data = try? PackageIconService.png(from: ipa), !data.isEmpty else { return nil }
+        guard let data = try? SigningIPAInspector.iconPNG(from: ipa), !data.isEmpty else { return nil }
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             try data.write(to: destination, options: .atomic)
