@@ -30,12 +30,12 @@ struct SigningView: View {
     @State private var showingAddCertificateSheet = false
     @State private var importingIPA = false
     @AppStorage("signing.selectedIPAPath") private var selectedIPAPath = ""
-    @State private var selectedApp: StoreApp?
+    @State private var selectedApp: SigningAppInfo?
     @AppStorage("signing.customBundleID") private var customBundleID = ""
     @AppStorage("signing.customAppName") private var customAppName = ""
     @AppStorage("signing.customVersion") private var customVersion = ""
     @State private var signedIPAURL: URL?
-    @State private var signedApp: StoreApp?
+    @State private var signedApp: SigningAppInfo?
     @State private var showingSignedInstall = false
     @EnvironmentObject private var store: ToolStore
     @EnvironmentObject private var manager: DownloadManager
@@ -224,7 +224,7 @@ struct SigningView: View {
                                     .frame(width: 56, height: 56)
                                     .clipShape(RoundedRectangle(cornerRadius: 12))
                             } else {
-                                AppIcon(url: originalAppIconURL ?? selectedApp?.iconURL, size: 56)
+                                AppIcon(url: originalAppIconURL, size: 56)
                             }
                             Spacer(minLength: 0)
                         }
@@ -484,7 +484,7 @@ struct SigningView: View {
         .sheet(isPresented: $showingSignedInstall) {
             if let signedIPAURL, let signedApp {
                 PackageInstallationView(
-                    job: DownloadJob(app: signedApp, status: .completed),
+                    job: DownloadJob(app: signedApp.installationApp, status: .completed),
                     packageFileURL: signedIPAURL
                 )
                 .environmentObject(store)
@@ -536,7 +536,7 @@ struct SigningView: View {
             }
             reloadCertificates()
             if selectedApp == nil, let selectedIPAURL {
-                selectedApp = try? PackageService.inspect(selectedIPAURL)
+                selectedApp = try? SigningIPAInspector.inspect(selectedIPAURL)
                 loadOriginalAppIcon(from: selectedIPAURL)
             }
         }
@@ -565,7 +565,7 @@ struct SigningView: View {
 
     private func selectIPAForSigning(_ url: URL) {
         do {
-            let app = try PackageService.inspect(url)
+            let app = try SigningIPAInspector.inspect(url)
             selectedIPAPath = url.path
             selectedApp = app
             loadOriginalAppIcon(from: url)
@@ -589,7 +589,7 @@ struct SigningView: View {
             return
         }
         do {
-            guard let data = try PackageIconService.png(from: ipaURL), !data.isEmpty else {
+            guard let data = try SigningIPAInspector.iconPNG(from: ipaURL), !data.isEmpty else {
                 originalAppIconURL = nil
                 return
             }
@@ -638,7 +638,7 @@ struct SigningView: View {
                 return
             }
             do {
-                let app = try PackageService.inspect(url)
+                let app = try SigningIPAInspector.inspect(url)
                 selectedIPAPath = url.path
                 selectedApp = app
                 loadOriginalAppIcon(from: url)
@@ -708,7 +708,7 @@ struct SigningView: View {
                     )
                 }.value
                 signedIPAURL = output
-                signedApp = try PackageService.inspect(output)
+                signedApp = try SigningIPAInspector.inspect(output)
             } catch {
                 errorMessage = error.localizedDescription
             }
