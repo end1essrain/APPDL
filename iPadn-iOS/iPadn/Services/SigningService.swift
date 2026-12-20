@@ -86,7 +86,7 @@ enum SigningServiceError: LocalizedError {
         case .bundleIdentifierNotAllowed: return "当前描述文件不允许使用这个 Bundle ID，请检查 App ID 或更换描述文件。"
         case .invalidInjection: return "只能导入有效的 Mach-O 动态库文件（.dylib）。"
         case .injectionFailed: return "动态库注入失败，请检查该动态库的架构和兼容性。"
-        case .invalidIPA: return "未在 IPA 中找到 Payload 下的应用。"
+        case .invalidIPA: return "IPA 文件或应用包结构无效，请检查文件完整性后重试。"
         case .unsafeArchive: return "安装包包含不安全的文件路径，已停止处理。"
         case .signingFailed: return "Zsign 未能完成签名，请检查证书与描述文件是否匹配。"
         case .outputFailed: return "签名已完成，但无法生成 IPA 文件。"
