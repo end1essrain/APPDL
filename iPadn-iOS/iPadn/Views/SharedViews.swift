@@ -585,12 +585,7 @@ struct RootView: View {
             Label(title: {
                 Text(item.title)
             }, icon: {
-                Image(systemName: "seal.fill")
-                    .overlay {
-                        Image(systemName: "pencil")
-                            .font(.system(size: 9, weight: .bold))
-                            .foregroundStyle(Color(.systemBackground))
-                    }
+                Image(systemName: "checkmark.seal.fill")
             })
         } else {
             Label(item.title, systemImage: item.symbol)
