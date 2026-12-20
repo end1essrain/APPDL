@@ -1,3 +1,9 @@
+import SwiftUI
+import UniformTypeIdentifiers
+import UIKit
+import PhotosUI
+import ZIPFoundation
+
 @MainActor
 final class SigningLogStore: ObservableObject {
     @Published private(set) var lines: [String] = []
@@ -95,11 +101,6 @@ struct SigningProgressView: View {
     }
 }
 
-import SwiftUI
-import UniformTypeIdentifiers
-import UIKit
-import PhotosUI
-import ZIPFoundation
 
 enum SigningWorkspace: Equatable {
     case dashboard
@@ -807,7 +808,7 @@ struct SigningView: View {
         signedIPAURL = nil
         signedApp = nil
         signingLogStore.reset()
-        signingLogStore.append("开始签名：\\(source.lastPathComponent)")
+        signingLogStore.append("开始签名：\(source.lastPathComponent)")
         signingFinished = false
         signingFailure = nil
         showingSigningProgress = true
@@ -838,7 +839,7 @@ struct SigningView: View {
                 signingFinished = true
             } catch {
                 signingFailure = error.localizedDescription
-                signingLogStore.append("失败：\\(error.localizedDescription)")
+                signingLogStore.append("失败：\(error.localizedDescription)")
             }
             isSigning = false
         }
