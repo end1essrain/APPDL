@@ -587,6 +587,7 @@ struct SigningView: View {
             if let signedIPAURL, let signedApp {
                 PackageInstallationView(
                     job: DownloadJob(app: signedApp.installationApp, status: .completed),
+                    startsAutomatically: true,
                     packageFileURL: signedIPAURL
                 )
                 .environmentObject(store)
