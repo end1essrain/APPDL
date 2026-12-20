@@ -411,7 +411,7 @@ private struct SigningLibraryRow: View {
 
 
 /// Extract and cache the app's real primary icon from the IPA itself.
-private enum SigningLibraryIconCache {
+enum SigningLibraryIconCache {
     static func iconURL(for ipa: URL) -> URL? {
         let directory = SigningService.rootDirectory.appendingPathComponent("LibraryIcons", isDirectory: true)
         let destination = directory.appendingPathComponent(ipa.lastPathComponent + ".png")
