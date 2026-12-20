@@ -175,15 +175,14 @@ struct SigningLibraryView: View {
                     SigningLibraryDetailView(url: url, onSelectIPA: selectAndSign)
                 }
             case .install(let request):
-                NavigationStack {
-                    PackageInstallationView(
-                        job: DownloadJob(app: request.app, status: .completed),
-                        packageFileURL: request.url,
-                        packageIconURL: request.iconURL
-                    )
-                    .environmentObject(store)
-                    .environmentObject(manager)
-                }
+                PackageInstallationView(
+                    job: DownloadJob(app: request.app, status: .completed),
+                    startsAutomatically: true,
+                    packageFileURL: request.url,
+                    packageIconURL: request.iconURL
+                )
+                .environmentObject(store)
+                .environmentObject(manager)
             case .share(let url):
                 ShareSheet(items: [url])
             }
