@@ -448,51 +448,40 @@ enum SigningService {
         catch { throw SigningServiceError.invalidIPA }
 
         for entry in input {
-            // ZIP entries may legitimately contain parent components (for example,
-            // framework-relative links). Resolve the complete destination first and
-            // reject only paths that actually escape the temporary extraction root.
-            // This matches Feather's approach of signing an already-extracted app
-            // while retaining an explicit path-traversal boundary for IPA extraction.
-            guard !entry.path.isEmpty, !entry.path.hasPrefix("/"), !entry.path.contains("\\") else {
-                // Ignore malformed entries instead of aborting the whole IPA.
+            // ZIP entry paths are untrusted. Validate components before building
+            // a destination; avoid URL.standardizedFileURL prefix checks here,
+            // which can disagree about /private/var symlink spelling on iOS.
+            let rawPath = entry.path
+            guard !rawPath.isEmpty,
+                  !rawPath.hasPrefix("/"),
+                  !rawPath.contains("\\"),
+                  !rawPath.contains("\0") else {
                 continue
             }
-            let extractionRoot = work.standardizedFileURL
-            let destination = work.appendingPathComponent(entry.path).standardizedFileURL
-            guard destination.path != extractionRoot.path,
-                  destination.path.hasPrefix(extractionRoot.path + "/") else {
-                // Never write outside the staging directory; skip only this entry.
+            let components = rawPath.split(separator: "/", omittingEmptySubsequences: true).map(String.init)
+            let safeComponents = components.filter { $0 != "." }
+            guard !safeComponents.isEmpty,
+                  !safeComponents.contains(".."),
+                  safeComponents.allSatisfy({ !$0.isEmpty }) else {
                 continue
             }
+
+            var destination = work
+            for component in safeComponents {
+                destination.appendPathComponent(component)
+            }
+
             if entry.type == .directory {
                 try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
-            } else {
-                try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
-                if entry.type == .symlink {
-                    guard entry.uncompressedSize > 0, entry.uncompressedSize <= 4096 else {
-                        continue
-                    }
-                    var linkData = Data()
-                    _ = try input.extract(entry, consumer: { chunk in
-                        guard linkData.count + chunk.count <= 4096 else {
-                            throw SigningServiceError.invalidIPA
-                        }
-                        linkData.append(chunk)
-                    })
-                    guard let target = String(data: linkData, encoding: .utf8),
-                          !target.isEmpty, !target.hasPrefix("/"), !target.contains("\\") else {
-                        continue
-                    }
-                    let resolvedTarget = URL(
-                        fileURLWithPath: target,
-                        relativeTo: destination.deletingLastPathComponent()
-                    ).standardizedFileURL
-                    guard resolvedTarget.path.hasPrefix(work.standardizedFileURL.path + "/") else {
-                        continue
-                    }
-                }
+            } else if entry.type == .file {
+                try FileManager.default.createDirectory(
+                    at: destination.deletingLastPathComponent(),
+                    withIntermediateDirectories: true
+                )
                 try input.extract(entry, to: destination)
             }
+            // Skip ZIP symlinks. They are not required to discover/sign the main
+            // app and must not be allowed to redirect later extraction writes.
         }
 
         // Main-app discovery belongs to the signing module. It does not call
