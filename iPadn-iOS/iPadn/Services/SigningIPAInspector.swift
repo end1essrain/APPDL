@@ -123,10 +123,12 @@ enum SigningIPAInspector {
                 continue
             }
 
-            let packageType = string(info["CFBundlePackageType"]).uppercased()
-            if packageType.isEmpty || packageType == "APPL" {
-                candidates.append((candidate, info, components.count))
-            }
+            // Do not reject a bundle solely because CFBundlePackageType is
+            // absent or non-standard. PackageService.inspect accepts the app's
+            // Info.plist without this restriction, and some otherwise readable
+            // IPA packages omit or vary this key. APPL remains the preferred type
+            // during sorting below.
+            candidates.append((candidate, info, components.count))
 
             // Do not select nested frameworks/extensions inside an app bundle.
             enumerator.skipDescendants()
@@ -221,8 +223,10 @@ enum SigningIPAInspector {
                   components[payloadIndex + 1].lowercased().hasSuffix(".app"),
                   components.last?.lowercased() == "info.plist" else { continue }
             guard let plist = try? readPlist(entry, archive: archive) else { continue }
-            let packageType = string(plist["CFBundlePackageType"]).uppercased()
-            if !packageType.isEmpty && packageType != "APPL" { continue }
+            // Match PackageService.inspect: the presence/value of
+            // CFBundlePackageType must not make an otherwise valid app invisible.
+            // Prefer APPL bundles below, but retain packages with missing or
+            // non-standard values so signing can proceed.
             let prefix = components[0..<(payloadIndex + 2)].joined(separator: "/") + "/"
             candidates.append((entry, plist, prefix))
         }
