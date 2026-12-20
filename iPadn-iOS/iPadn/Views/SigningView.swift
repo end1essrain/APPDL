@@ -708,7 +708,8 @@ struct SigningView: View {
                     )
                 }.value
                 signedIPAURL = output
-                signedApp = try SigningIPAInspector.inspect(output)
+                // SigningService has already produced the signed IPA. Do not re-parse its output here:
+                // a metadata inspection failure must not be reported as a signing failure.
             } catch {
                 errorMessage = error.localizedDescription
             }
