@@ -70,12 +70,19 @@ struct SigningProgressView: View {
                 if isFinished {
                     HStack(spacing: 12) {
                         Button(action: onInstall) {
-                            Label("安装", systemImage: "arrow.down.app")
+                            Label("立即安装", systemImage: "arrow.down.app")
                                 .frame(maxWidth: .infinity)
+                                .frame(height: 52)
                         }
                         .buttonStyle(.borderedProminent)
-                        Button("退出", action: onExit)
-                            .buttonStyle(.bordered)
+                        .controlSize(.large)
+                        Button(action: onExit) {
+                            Label("退出", systemImage: "xmark")
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 52)
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.large)
                     }
                     .padding()
                     .background(.ultraThinMaterial)
@@ -89,13 +96,6 @@ struct SigningProgressView: View {
             }
             .navigationTitle("签名详情")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                if isFinished || failure != nil {
-                    ToolbarItem(placement: .navigationBarTrailing) {
-                        Button("退出", action: onExit)
-                    }
-                }
-            }
         }
         .interactiveDismissDisabled(!isFinished && failure == nil)
     }
@@ -134,6 +134,7 @@ struct SigningView: View {
     @AppStorage("signing.customVersion") private var customVersion = ""
     @State private var signedIPAURL: URL?
     @State private var signedApp: SigningAppInfo?
+    @State private var signedIconURL: URL?
     @State private var showingSignedInstall = false
     @EnvironmentObject private var store: ToolStore
     @EnvironmentObject private var manager: DownloadManager
@@ -442,14 +443,14 @@ struct SigningView: View {
                         } label: {
                             HStack(spacing: 10) {
                                 Spacer(minLength: 0)
-                                Label("开始签名", systemImage: "signature")
+                                Text("开始签名")
                                 Spacer(minLength: 0)
                             }
                             .font(.headline)
                             .foregroundStyle(.white)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 13)
-                            .background(Color.purple, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .background(Color.blue, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                             .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
                         .buttonStyle(.plain)
@@ -465,7 +466,7 @@ struct SigningView: View {
                         Button {
                             showingSignedInstall = true
                         } label: {
-                            Label("安装签名包", systemImage: "arrow.down.app")
+                            Label("立即安装", systemImage: "arrow.down.app")
                         }
                         ShareLink(item: signedIPAURL) {
                             Label("导出 / 分享签名 IPA", systemImage: "square.and.arrow.up")
@@ -588,7 +589,8 @@ struct SigningView: View {
                 PackageInstallationView(
                     job: DownloadJob(app: signedApp.installationApp, status: .completed),
                     startsAutomatically: true,
-                    packageFileURL: signedIPAURL
+                    packageFileURL: signedIPAURL,
+                    packageIconURL: signedIconURL
                 )
                 .environmentObject(store)
                 .environmentObject(manager)
@@ -808,6 +810,7 @@ struct SigningView: View {
         isSigning = true
         signedIPAURL = nil
         signedApp = nil
+        signedIconURL = nil
         signingLogStore.reset()
         signingLogStore.append("开始签名：\(source.lastPathComponent)")
         signingFinished = false
@@ -835,7 +838,8 @@ struct SigningView: View {
                     )
                 }.value
                 signedIPAURL = output
-                signedApp = (try? SigningIPAInspector.inspect(output)) ?? selectedApp
+                signedApp = try SigningIPAInspector.inspect(output)
+                signedIconURL = SigningLibraryIconCache.iconURL(for: output)
                 signingLogStore.append("签名完成，文件已保存到已签名资源库。")
                 signingFinished = true
             } catch {
