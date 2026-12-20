@@ -91,57 +91,61 @@ enum SigningIPAInspector {
     /// directory, so Watch apps and nested extension bundles are not selected.
     static func findMainAppDirectory(in extractionRoot: URL) throws -> URL {
         let fileManager = FileManager.default
-        var payloadDirectories: [URL] = []
-        let directPayload = extractionRoot.appendingPathComponent("Payload", isDirectory: true)
-        if fileManager.fileExists(atPath: directPayload.path) {
-            payloadDirectories.append(directPayload)
-        }
+        let root = extractionRoot.standardizedFileURL
+        var candidates: [(url: URL, info: [String: Any], depth: Int)] = []
 
-        if let enumerator = fileManager.enumerator(
-            at: extractionRoot,
+        // Do not assume ZIPFoundation materializes every directory entry in the
+        // same way on every IPA. Discover app bundles from their Info.plist files
+        // after extraction, while requiring the bundle to live below a Payload
+        // directory. This also tolerates an extra enclosing directory in the ZIP.
+        guard let enumerator = fileManager.enumerator(
+            at: root,
             includingPropertiesForKeys: [.isDirectoryKey],
-            options: [.skipsHiddenFiles]
-        ) {
-            for case let candidate as URL in enumerator {
-                guard candidate.lastPathComponent.lowercased() == "payload",
-                      candidate.standardizedFileURL != directPayload.standardizedFileURL else { continue }
-                var isDirectory: ObjCBool = false
-                if fileManager.fileExists(atPath: candidate.path, isDirectory: &isDirectory), isDirectory.boolValue {
-                    payloadDirectories.append(candidate)
-                }
-            }
+            options: []
+        ) else {
+            throw SigningIPAInspectionError.appNotFound
         }
 
-        payloadDirectories.sort { $0.pathComponents.count < $1.pathComponents.count }
-        for payload in payloadDirectories {
-            let children = (try? fileManager.contentsOfDirectory(
-                at: payload,
-                includingPropertiesForKeys: [.isDirectoryKey],
-                options: []
-            )) ?? []
+        for case let candidate as URL in enumerator {
+            guard candidate.pathExtension.lowercased() == "app" else { continue }
 
-            let apps = children.filter { candidate in
-                guard candidate.pathExtension.lowercased() == "app" else { return false }
-                var isDirectory: ObjCBool = false
-                guard fileManager.fileExists(atPath: candidate.path, isDirectory: &isDirectory),
-                      isDirectory.boolValue else { return false }
-                return readBundleInfo(at: candidate) != nil
-            }.sorted { lhs, rhs in
-                let left = readBundleInfo(at: lhs) ?? [:]
-                let right = readBundleInfo(at: rhs) ?? [:]
-                let leftIsApp = string(left["CFBundlePackageType"]).uppercased() == "APPL"
-                let rightIsApp = string(right["CFBundlePackageType"]).uppercased() == "APPL"
-                if leftIsApp != rightIsApp { return leftIsApp }
-                let leftHasExecutable = executableExists(in: lhs, info: left)
-                let rightHasExecutable = executableExists(in: rhs, info: right)
-                if leftHasExecutable != rightHasExecutable { return leftHasExecutable }
-                return lhs.lastPathComponent.localizedCaseInsensitiveCompare(rhs.lastPathComponent) == .orderedAscending
+            let components = candidate.standardizedFileURL.pathComponents
+            guard components.contains(where: { $0.lowercased() == "payload" }) else {
+                enumerator.skipDescendants()
+                continue
             }
 
-            if let app = apps.first { return app }
+            var isDirectory: ObjCBool = false
+            guard fileManager.fileExists(atPath: candidate.path, isDirectory: &isDirectory),
+                  isDirectory.boolValue,
+                  let info = readBundleInfo(at: candidate) else {
+                enumerator.skipDescendants()
+                continue
+            }
+
+            let packageType = string(info["CFBundlePackageType"]).uppercased()
+            if packageType.isEmpty || packageType == "APPL" {
+                candidates.append((candidate, info, components.count))
+            }
+
+            // Do not select nested frameworks/extensions inside an app bundle.
+            enumerator.skipDescendants()
         }
 
-        throw SigningIPAInspectionError.appNotFound
+        candidates.sort { lhs, rhs in
+            let leftIsApp = string(lhs.info["CFBundlePackageType"]).uppercased() == "APPL"
+            let rightIsApp = string(rhs.info["CFBundlePackageType"]).uppercased() == "APPL"
+            if leftIsApp != rightIsApp { return leftIsApp }
+            let leftHasExecutable = executableExists(in: lhs.url, info: lhs.info)
+            let rightHasExecutable = executableExists(in: rhs.url, info: rhs.info)
+            if leftHasExecutable != rightHasExecutable { return leftHasExecutable }
+            return lhs.depth < rhs.depth
+        }
+
+        guard let app = candidates.first else {
+            throw SigningIPAInspectionError.appNotFound
+        }
+        return app.url
     }
 
     static func iconPNG(from url: URL) throws -> Data? {
