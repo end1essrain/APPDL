@@ -603,9 +603,9 @@ enum SigningService {
                 }
                 try output.addEntry(with: relativePath, fileURL: fileURL, compressionMethod: .deflate)
                 packagedCount += 1
-                if packagedCount.isMultiple(of: 50) { progress("正在打包：已处理 (packagedCount) 个文件…") }
+                if packagedCount.isMultiple(of: 50) { progress("正在打包：已处理 \(packagedCount) 个文件…") }
             }
-            progress("签名 IPA 已生成：(outputURL.lastPathComponent)")
+            progress("签名 IPA 已生成：\(outputURL.lastPathComponent)")
             return outputURL
         } catch {
             try? FileManager.default.removeItem(at: outputURL)
