@@ -78,13 +78,13 @@ struct SigningProgressView: View {
                             .buttonStyle(.bordered)
                     }
                     .padding()
-                    .background(.bar)
+                    .background(.ultraThinMaterial)
                 } else if failure != nil {
                     Button("退出", action: onExit)
                         .buttonStyle(.bordered)
                         .frame(maxWidth: .infinity)
                         .padding()
-                        .background(.bar)
+                        .background(.ultraThinMaterial)
                 }
             }
             .navigationTitle("签名详情")
