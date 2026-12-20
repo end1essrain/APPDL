@@ -448,7 +448,7 @@ enum SigningService {
         do { input = try Archive(url: sourceURL, accessMode: .read) }
         catch { throw SigningServiceError.invalidIPA }
 
-        progress("IPA 已打开，准备解压 (input.count) 个文件条目…")
+        progress("IPA 已打开，准备解压 \(input.count) 个文件条目…")
         var extractedEntryCount = 0
         let totalEntryCount = input.count
         for entry in input {
@@ -486,7 +486,7 @@ enum SigningService {
             }
             extractedEntryCount += 1
             if extractedEntryCount == totalEntryCount || extractedEntryCount.isMultiple(of: 25) {
-                progress("正在解压：(extractedEntryCount)/(totalEntryCount)")
+                progress("正在解压：\(extractedEntryCount)/\(totalEntryCount)")
             }
             // Skip ZIP symlinks. They are not required to discover/sign the main
             // app and must not be allowed to redirect later extraction writes.
@@ -527,14 +527,14 @@ enum SigningService {
             ].joined(separator: "\n")
             throw SigningServiceError.appDiscoveryFailed(detail)
         }
-        progress("主应用已识别：(appURL.lastPathComponent)")
+        progress("主应用已识别：\(appURL.lastPathComponent)")
         progress("正在应用签名配置…")
         try applyOptions(options, to: appURL)
         try removeComponents(removeFiles, from: appURL)
         if let appIconData {
             try applyAppIcon(appIconData, to: appURL)
         }
-        if !injectionURLs.isEmpty { progress("正在注入 (injectionURLs.count) 个动态库…") }
+        if !injectionURLs.isEmpty { progress("正在注入 \(injectionURLs.count) 个动态库…") }
         try injectDylibs(injectionURLs, into: appURL, includeExtensions: injectIntoExtensions)
 
         progress("正在调用 Zsign 执行签名…")
