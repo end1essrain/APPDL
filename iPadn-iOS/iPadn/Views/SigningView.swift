@@ -126,6 +126,8 @@ struct SigningView: View {
     @AppStorage("signing.selectedCertificateID") private var persistedCertificateID = ""
     @State private var certificatePassword = ""
     @State private var showingAddCertificateSheet = false
+    @State private var isFetchingRemoteCertificate = false
+    @State private var showingUDIDActions = false
     @State private var importingIPA = false
     @AppStorage("signing.selectedIPAPath") private var selectedIPAPath = ""
     @State private var selectedApp: SigningAppInfo?
@@ -310,6 +312,26 @@ struct SigningView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("signing.importCertificate")
+
+                    Button {
+                        Task { await fetchRemoteCertificate() }
+                    } label: {
+                        HStack {
+                            if isFetchingRemoteCertificate { ProgressView().tint(.white) }
+                            Text(isFetchingRemoteCertificate ? "正在获取证书…" : "远程获取证书")
+                                .font(.headline)
+                            Spacer()
+                            Image(systemName: "icloud.and.arrow.down")
+                        }
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .padding(.horizontal, 14)
+                        .background(Color.blue, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(isFetchingRemoteCertificate)
+                    .accessibilityIdentifier("signing.remoteCertificate")
                 } header: {
                     Text("签名证书")
                 } footer: {
@@ -847,6 +869,102 @@ struct SigningView: View {
                 signingLogStore.append("失败：\(error.localizedDescription)")
             }
             isSigning = false
+        }
+    }
+
+    @MainActor
+    private func fetchRemoteCertificate() async {
+        guard !isFetchingRemoteCertificate else { return }
+        guard let udid = SigningService.embeddedDeviceUDID() else {
+            errorMessage = "无法从当前应用的描述文件中读取唯一 UDID。请先通过 udid.my 注册设备并重新安装包含该设备 UDID 的描述文件。"
+            return
+        }
+
+        isFetchingRemoteCertificate = true
+        defer { isFetchingRemoteCertificate = false }
+
+        do {
+            guard let url = URL(string: "https://cert-api-proxy.hongchadaren.workers.dev/") else {
+                throw NSError(domain: "RemoteCertificate", code: 10, userInfo: [
+                    NSLocalizedDescriptionKey: "代理服务器地址无效。"
+                ])
+            }
+            var request = URLRequest(url: url)
+            request.httpMethod = "POST"
+            request.timeoutInterval = 45
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
+            request.httpBody = try JSONSerialization.data(withJSONObject: ["udid": udid])
+
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse else {
+                throw NSError(domain: "RemoteCertificate", code: 11, userInfo: [
+                    NSLocalizedDescriptionKey: "无法读取代理服务器响应。"
+                ])
+            }
+            guard let result = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                throw NSError(domain: "RemoteCertificate", code: 12, userInfo: [
+                    NSLocalizedDescriptionKey: "代理服务器返回的数据格式无效（HTTP \(http.statusCode)）。"
+                ])
+            }
+            let code = (result["code"] as? NSNumber)?.intValue
+                ?? Int(result["code"] as? String ?? "") ?? Int.min
+            let message = (result["msg"] as? String)
+                ?? (result["message"] as? String)
+                ?? ((result["data"] as? [String: Any])?["error"] as? String)
+                ?? "远程获取失败，服务器未提供错误信息。"
+            guard (200..<300).contains(http.statusCode), code == 1 else {
+                throw NSError(domain: "RemoteCertificate", code: code, userInfo: [
+                    NSLocalizedDescriptionKey: message
+                ])
+            }
+            guard let payload = result["data"] as? [String: Any],
+                  let p12Text = payload["p12"] as? String,
+                  let profileText = payload["mobileprovision"] as? String,
+                  let p12Data = Data(base64Encoded: p12Text, options: [.ignoreUnknownCharacters]),
+                  let profileData = Data(base64Encoded: profileText, options: [.ignoreUnknownCharacters]),
+                  !p12Data.isEmpty, !profileData.isEmpty else {
+                throw NSError(domain: "RemoteCertificate", code: 13, userInfo: [
+                    NSLocalizedDescriptionKey: "接口未返回完整证书：缺少 P12 或描述文件。"
+                ])
+            }
+            if let state = payload["state"] as? Bool, !state {
+                throw NSError(domain: "RemoteCertificate", code: 14, userInfo: [
+                    NSLocalizedDescriptionKey: "该证书当前不可用，未导入本地证书库。"
+                ])
+            }
+            if let status = payload["status"] as? String, status != "normal" {
+                throw NSError(domain: "RemoteCertificate", code: 15, userInfo: [
+                    NSLocalizedDescriptionKey: "证书状态为 \(status)，暂不能导入。"
+                ])
+            }
+
+            let password = payload["p12_password"] as? String ?? "1"
+            let name = ((payload["name"] as? String)?
+                .trimmingCharacters(in: .whitespacesAndNewlines))
+                .flatMap { $0.isEmpty ? nil : $0 } ?? "远程证书"
+            let temporaryDirectory = FileManager.default.temporaryDirectory
+                .appendingPathComponent("iPadn-RemoteCert-\(UUID().uuidString)", isDirectory: true)
+            try FileManager.default.createDirectory(at: temporaryDirectory, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
+            let p12URL = temporaryDirectory.appendingPathComponent(name + ".p12")
+            let profileURL = temporaryDirectory.appendingPathComponent(name + ".mobileprovision")
+            try p12Data.write(to: p12URL, options: .atomic)
+            try profileData.write(to: profileURL, options: .atomic)
+            let imported = try SigningService.importCertificate(
+                p12URL: p12URL,
+                profileURL: profileURL,
+                password: password
+            )
+            if imported.name != name {
+                try SigningService.renameCertificate(imported, to: name)
+            }
+            reloadCertificates()
+            selectedCertificateID = imported.id
+            certificatePassword = password
+            errorMessage = "远程证书和描述文件已成功导入。\nUDID：\(udid)"
+        } catch {
+            errorMessage = "远程获取失败：\(error.localizedDescription)"
         }
     }
 }
