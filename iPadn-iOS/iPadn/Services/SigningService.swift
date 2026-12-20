@@ -66,6 +66,7 @@ enum SigningServiceError: LocalizedError {
     case invalidInjection
     case injectionFailed
     case invalidIPA
+    case appDiscoveryFailed(String)
     case unsafeArchive
     case signingFailed
     case outputFailed
@@ -87,6 +88,7 @@ enum SigningServiceError: LocalizedError {
         case .invalidInjection: return "只能导入有效的 Mach-O 动态库文件（.dylib）。"
         case .injectionFailed: return "动态库注入失败，请检查该动态库的架构和兼容性。"
         case .invalidIPA: return "IPA 文件或应用包结构无效，请检查文件完整性后重试。"
+        case .appDiscoveryFailed(let detail): return "主应用识别失败（诊断信息）：\\n\\(detail)"
         case .unsafeArchive: return "安装包包含不安全的文件路径，已停止处理。"
         case .signingFailed: return "Zsign 未能完成签名，请检查证书与描述文件是否匹配。"
         case .outputFailed: return "签名已完成，但无法生成 IPA 文件。"
@@ -495,7 +497,38 @@ enum SigningService {
 
         // Main-app discovery belongs to the signing module. It does not call
         // iPadn's package parser and never selects nested Watch/extension apps.
-        let appURL = try SigningIPAInspector.findMainAppDirectory(in: work)
+        let appURL: URL
+        do {
+            appURL = try SigningIPAInspector.findMainAppDirectory(in: work)
+        } catch {
+            // Preserve the exact extraction evidence in the alert so the next
+            // device run identifies whether ZIP enumeration, extraction, or
+            // app-bundle discovery is the failing stage.
+            let archivePaths = input.map { $0.path }
+            let payloadEntries = archivePaths.filter { $0.localizedCaseInsensitiveContains("Payload") }
+            let rootItems = (try? FileManager.default.contentsOfDirectory(
+                at: work, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]
+            ))?.map { $0.lastPathComponent } ?? []
+            var extractedApps: [String] = []
+            if let enumerator = FileManager.default.enumerator(at: work, includingPropertiesForKeys: nil) {
+                for case let item as URL in enumerator where item.pathExtension.lowercased() == "app" {
+                    let info = item.appendingPathComponent("Info.plist")
+                    extractedApps.append("\\(item.path) [Info.plist: \\(FileManager.default.fileExists(atPath: info.path) ? "yes" : "no")]")
+                    enumerator.skipDescendants()
+                    if extractedApps.count >= 8 { break }
+                }
+            }
+            let detail = [
+                "ZIP 条目数：\\(archivePaths.count)",
+                "ZIP 中 Payload 条目：\\(payloadEntries.count)",
+                "ZIP 示例：\\(payloadEntries.prefix(8).joined(separator: " | "))",
+                "解压根目录：\\(work.path)",
+                "根目录内容：\\(rootItems.prefix(12).joined(separator: " | "))",
+                "解压后 .app：\\(extractedApps.isEmpty ? "未发现" : extractedApps.joined(separator: " | "))",
+                "识别器错误：\\(error.localizedDescription)"
+            ].joined(separator: "\\n")
+            throw SigningServiceError.appDiscoveryFailed(detail)
+        }
         try applyOptions(options, to: appURL)
         try removeComponents(removeFiles, from: appURL)
         if let appIconData {
