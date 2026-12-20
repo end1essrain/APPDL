@@ -384,6 +384,31 @@ enum SigningService {
         }
     }
 
+    /// Reads the unique device UDID embedded in this app's own provisioning profile.
+    /// A single-device profile is required; wildcard/enterprise profiles cannot identify this device.
+    static func embeddedDeviceUDID() -> String? {
+        let profileURL = Bundle.main.bundleURL.appendingPathComponent("embedded.mobileprovision")
+        guard let data = try? Data(contentsOf: profileURL) else { return nil }
+        let object: Any
+        if let direct = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) {
+            object = direct
+        } else if let range = data.range(of: Data("<?xml".utf8)),
+                  let parsed = try? PropertyListSerialization.propertyList(
+                    from: data.subdata(in: range.lowerBound..<data.endIndex), options: [], format: nil
+                  ) {
+            object = parsed
+        } else {
+            return nil
+        }
+        guard let profile = object as? [String: Any],
+              let devices = profile["ProvisionedDevices"] as? [String],
+              devices.count == 1 else { return nil }
+        let value = devices[0].trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        let modern = value.range(of: "^[0-9A-F]{8}-[0-9A-F]{16}$", options: .regularExpression) != nil
+        let legacy = value.range(of: "^[0-9A-F]{40}$", options: .regularExpression) != nil
+        return modern || legacy ? value : nil
+    }
+
     static func setDefaultCertificate(_ certificate: SigningCertificate) throws {
         let updated = loadCertificates().map { item -> SigningCertificate in
             var copy = item
