@@ -9,9 +9,46 @@ enum SigningLibraryMode: Equatable {
     var title: String { self == .unsigned ? "未签名" : "已签名" }
 }
 
+private struct SigningInstallRequest: Identifiable {
+    let id = UUID()
+    let url: URL
+    let app: StoreApp
+    let iconURL: URL?
+}
+
+private enum SigningLibrarySheet: Identifiable {
+    case detail(URL)
+    case install(SigningInstallRequest)
+    case share(URL)
+
+    var id: String {
+        switch self {
+        case .detail(let url): return "detail:\(url.path)"
+        case .install(let request): return "install:\(request.id.uuidString)"
+        case .share(let url): return "share:\(url.path)"
+        }
+    }
+}
+
+private enum SigningLibraryAlert: Identifiable {
+    case location(String)
+    case delete(URL)
+    case error(String)
+
+    var id: String {
+        switch self {
+        case .location(let path): return "location:\(path)"
+        case .delete(let url): return "delete:\(url.path)"
+        case .error(let message): return "error:\(message)"
+        }
+    }
+}
+
 struct SigningLibraryView: View {
     var mode: SigningLibraryMode = .unsigned
     var onSelectIPA: (URL) -> Void
+    @EnvironmentObject private var store: ToolStore
+    @EnvironmentObject private var manager: DownloadManager
     @AppStorage("signing.selectedIPAPath") private var selectedIPAPath = ""
     @AppStorage("signing.customBundleID") private var customBundleID = ""
     @AppStorage("signing.customAppName") private var customAppName = ""
@@ -19,7 +56,10 @@ struct SigningLibraryView: View {
     @State private var showingSigning = false
     @State private var files: [URL] = []
     @State private var importing = false
-    @State private var errorMessage: String?
+    @State private var selectedActionURL: URL?
+    @State private var showingSignedActions = false
+    @State private var activeSheet: SigningLibrarySheet?
+    @State private var alert: SigningLibraryAlert?
 
     var body: some View {
         List {
@@ -27,9 +67,7 @@ struct SigningLibraryView: View {
                 Section {
                     HStack {
                         Spacer(minLength: 0)
-                        Button {
-                            importing = true
-                        } label: {
+                        Button { importing = true } label: {
                             Text("导入 IPA")
                                 .font(.body.weight(.semibold))
                                 .foregroundStyle(.white)
@@ -65,24 +103,29 @@ struct SigningLibraryView: View {
                     ForEach(files, id: \.absoluteString) { url in
                         SigningLibraryRow(url: url, mode: mode) { selectedURL in
                             selectAndSign(selectedURL)
+                        } onSignedTap: { selectedURL in
+                            selectedActionURL = selectedURL
+                            showingSignedActions = true
                         }
                         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                             Button(role: .destructive) {
-                                try? FileManager.default.removeItem(at: url)
-                                reload()
+                                alert = .delete(url)
                             } label: {
                                 Label("删除", systemImage: "trash")
                             }
-                            .tint(Color.red)
-                            .foregroundStyle(.white)
+                            .tint(.red)
                         }
                         .contextMenu {
                             ShareLink(item: url) {
                                 Label("导出 / 分享", systemImage: "square.and.arrow.up")
                             }
+                            if mode == .signed {
+                                Button("查看详情", systemImage: "info.circle") {
+                                    activeSheet = .detail(url)
+                                }
+                            }
                             Button("删除", systemImage: "trash", role: .destructive) {
-                                try? FileManager.default.removeItem(at: url)
-                                reload()
+                                alert = .delete(url)
                             }
                         }
                     }
@@ -102,23 +145,85 @@ struct SigningLibraryView: View {
         ) { result in
             switch result {
             case .failure(let error):
-                errorMessage = error.localizedDescription
+                alert = .error(error.localizedDescription)
             case .success(let urls):
                 do {
                     for url in urls { _ = try importIPA(url) }
                     reload()
                 } catch {
-                    errorMessage = error.localizedDescription
+                    alert = .error(error.localizedDescription)
                 }
             }
         }
-        .alert("资源库", isPresented: Binding(
-            get: { errorMessage != nil },
-            set: { if !$0 { errorMessage = nil } }
-        )) {
-            Button("好", role: .cancel) { errorMessage = nil }
+        .confirmationDialog("已签名 IPA", isPresented: $showingSignedActions, titleVisibility: .visible) {
+            if let url = selectedActionURL {
+                Button("安装", systemImage: "arrow.down.app") { prepareInstallation(url) }
+                Button("详情", systemImage: "info.circle") { activeSheet = .detail(url) }
+                Button("分享", systemImage: "square.and.arrow.up") { activeSheet = .share(url) }
+                Button("查看文件位置", systemImage: "folder") { alert = .location(url.path) }
+                Button("删除", systemImage: "trash", role: .destructive) { alert = .delete(url) }
+            }
+            Button("取消", role: .cancel) {}
         } message: {
-            Text(errorMessage ?? "")
+            Text(selectedActionURL?.lastPathComponent ?? "")
+        }
+        .sheet(item: $activeSheet, onDismiss: { reload() }) { item in
+            switch item {
+            case .detail(let url):
+                NavigationStack {
+                    SigningLibraryDetailView(url: url, onSelectIPA: selectAndSign)
+                }
+            case .install(let request):
+                NavigationStack {
+                    PackageInstallationView(
+                        job: DownloadJob(app: request.app, status: .completed),
+                        packageFileURL: request.url,
+                        packageIconURL: request.iconURL
+                    )
+                    .environmentObject(store)
+                    .environmentObject(manager)
+                }
+            case .share(let url):
+                ShareSheet(items: [url])
+            }
+        }
+        .alert(item: $alert) { item in
+            switch item {
+            case .location(let path):
+                return Alert(
+                    title: Text("文件位置"),
+                    message: Text(path),
+                    primaryButton: .default(Text("复制路径")) { UIPasteboard.general.string = path },
+                    secondaryButton: .cancel(Text("关闭"))
+                )
+            case .delete(let url):
+                return Alert(
+                    title: Text("删除已签名 IPA？"),
+                    message: Text(url.lastPathComponent),
+                    primaryButton: .destructive(Text("删除")) {
+                        do { try FileManager.default.removeItem(at: url) }
+                        catch { alert = .error(error.localizedDescription) }
+                        reload()
+                    },
+                    secondaryButton: .cancel(Text("取消"))
+                )
+            case .error(let message):
+                return Alert(title: Text("资源库"), message: Text(message), dismissButton: .default(Text("好")))
+            }
+        }
+    }
+
+    private func prepareInstallation(_ url: URL) {
+        do {
+            let info = try SigningIPAInspector.inspect(url)
+            let request = SigningInstallRequest(
+                url: url,
+                app: info.installationApp,
+                iconURL: SigningLibraryIconCache.iconURL(for: url)
+            )
+            activeSheet = .install(request)
+        } catch {
+            alert = .error(error.localizedDescription)
         }
     }
 
@@ -246,6 +351,7 @@ private struct SigningLibraryRow: View {
     let url: URL
     let mode: SigningLibraryMode
     let onSign: (URL) -> Void
+    let onSignedTap: (URL) -> Void
     @State private var app: SigningAppInfo?
     @State private var iconURL: URL?
     @State private var showingDetail = false
@@ -253,7 +359,11 @@ private struct SigningLibraryRow: View {
     var body: some View {
         HStack(spacing: 14) {
             Button {
-                showingDetail = true
+                if mode == .signed {
+                    onSignedTap(url)
+                } else {
+                    showingDetail = true
+                }
             } label: {
                 HStack(spacing: 14) {
                     AppIcon(url: iconURL, size: 56)
