@@ -421,7 +421,8 @@ enum SigningService {
         try? saveCertificates(loadCertificates().filter { $0.id != certificate.id })
     }
 
-    static func signIPA(at sourceURL: URL, with certificate: SigningCertificate, password: String, customIdentifier: String = "", customName: String = "", customVersion: String = "", options: SigningOptions = SigningOptions(), injectionURLs: [URL] = [], injectIntoExtensions: Bool = false, appIconData: Data? = nil, removeFiles: [String] = []) throws -> URL {
+    static func signIPA(at sourceURL: URL, with certificate: SigningCertificate, password: String, customIdentifier: String = "", customName: String = "", customVersion: String = "", options: SigningOptions = SigningOptions(), injectionURLs: [URL] = [], injectIntoExtensions: Bool = false, appIconData: Data? = nil, removeFiles: [String] = [], progress: @Sendable (String) -> Void = { _ in }) throws -> URL {
+        progress("正在验证签名证书…")
         guard !certificate.isExpired else { throw SigningServiceError.expiredCertificate }
         // Feather does not pre-reject a custom Bundle ID against the profile's
         // application-identifier string. Zsign rewrites the app identifier and
@@ -447,6 +448,9 @@ enum SigningService {
         do { input = try Archive(url: sourceURL, accessMode: .read) }
         catch { throw SigningServiceError.invalidIPA }
 
+        progress("IPA 已打开，准备解压 (input.count) 个文件条目…")
+        var extractedEntryCount = 0
+        let totalEntryCount = input.count
         for entry in input {
             // ZIP entry paths are untrusted. Validate components before building
             // a destination; avoid URL.standardizedFileURL prefix checks here,
@@ -480,10 +484,15 @@ enum SigningService {
                 )
                 try input.extract(entry, to: destination)
             }
+            extractedEntryCount += 1
+            if extractedEntryCount == totalEntryCount || extractedEntryCount.isMultiple(of: 25) {
+                progress("正在解压：(extractedEntryCount)/(totalEntryCount)")
+            }
             // Skip ZIP symlinks. They are not required to discover/sign the main
             // app and must not be allowed to redirect later extraction writes.
         }
 
+        progress("IPA 解压完成，正在识别主应用…")
         // Main-app discovery belongs to the signing module. It does not call
         // iPadn's package parser and never selects nested Watch/extension apps.
         let appURL: URL
@@ -518,13 +527,17 @@ enum SigningService {
             ].joined(separator: "\n")
             throw SigningServiceError.appDiscoveryFailed(detail)
         }
+        progress("主应用已识别：(appURL.lastPathComponent)")
+        progress("正在应用签名配置…")
         try applyOptions(options, to: appURL)
         try removeComponents(removeFiles, from: appURL)
         if let appIconData {
             try applyAppIcon(appIconData, to: appURL)
         }
+        if !injectionURLs.isEmpty { progress("正在注入 (injectionURLs.count) 个动态库…") }
         try injectDylibs(injectionURLs, into: appURL, includeExtensions: injectIntoExtensions)
 
+        progress("正在调用 Zsign 执行签名…")
         var completionSucceeded: Bool?
         let accepted = Zsign.sign(
             appPath: appURL.path,
@@ -539,6 +552,7 @@ enum SigningService {
         guard accepted, completionSucceeded == true else {
             throw SigningServiceError.signingFailed
         }
+        progress("应用签名成功，正在重新打包 IPA…")
 
         let outputDirectory = rootDirectory.appendingPathComponent("Signed", isDirectory: true)
         try FileManager.default.createDirectory(at: outputDirectory, withIntermediateDirectories: true)
@@ -553,6 +567,7 @@ enum SigningService {
             guard let enumerator = FileManager.default.enumerator(
                 at: work, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey, .isDirectoryKey], options: []
             ) else { throw SigningServiceError.outputFailed }
+            var packagedCount = 0
             for case let fileURL as URL in enumerator {
                 let values = try fileURL.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .isDirectoryKey])
                 guard values.isRegularFile == true || values.isSymbolicLink == true || values.isDirectory == true else { continue }
@@ -561,7 +576,10 @@ enum SigningService {
                     continue
                 }
                 try output.addEntry(with: relativePath, fileURL: fileURL, compressionMethod: .deflate)
+                packagedCount += 1
+                if packagedCount.isMultiple(of: 50) { progress("正在打包：已处理 (packagedCount) 个文件…") }
             }
+            progress("签名 IPA 已生成：(outputURL.lastPathComponent)")
             return outputURL
         } catch {
             try? FileManager.default.removeItem(at: outputURL)
