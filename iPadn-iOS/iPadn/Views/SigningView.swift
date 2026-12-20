@@ -91,7 +91,7 @@ struct SigningProgressView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if isFinished || failure != nil {
-                    ToolbarItem(placement: .topBarTrailing) {
+                    ToolbarItem(placement: .navigationBarTrailing) {
                         Button("退出", action: onExit)
                     }
                 }
