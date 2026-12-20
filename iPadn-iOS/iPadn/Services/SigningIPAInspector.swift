@@ -158,6 +158,7 @@ enum SigningIPAInspector {
         guard let (_, plist, appPrefix) = try mainAppEntry(in: archive) else {
             throw SigningIPAInspectionError.appNotFound
         }
+        let appPrefixComponents = appPrefix.split(separator: "/").map(String.init)
 
         let phoneIcons = (plist["CFBundleIcons"] as? [String: Any])?["CFBundlePrimaryIcon"] as? [String: Any] ?? [:]
         let padIcons = (plist["CFBundleIcons~ipad"] as? [String: Any])?["CFBundlePrimaryIcon"] as? [String: Any] ?? [:]
@@ -173,11 +174,11 @@ enum SigningIPAInspector {
         for entry in archive {
             guard entry.type == .file,
                   let components = normalizedComponents(entry.path),
-                  components.count >= 3,
-                  components[0...1].joined(separator: "/") + "/" == appPrefix,
+                  components.count > appPrefixComponents.count,
+                  Array(components.prefix(appPrefixComponents.count)) == appPrefixComponents,
                   components.last?.lowercased().hasSuffix(".png") == true else { continue }
 
-            let relative = components.dropFirst(2).joined(separator: "/")
+            let relative = components.dropFirst(appPrefixComponents.count).joined(separator: "/")
             let filename = (components.last! as NSString).lastPathComponent.lowercased()
             let declaredMatch = declaredNames.contains { filename == $0 + ".png" || filename.hasPrefix($0 + "@") || filename.hasPrefix($0 + "~") }
             let assetCatalogMatch = relative.hasPrefix("Assets.xcassets/AppIcon.appiconset/")
@@ -210,14 +211,15 @@ enum SigningIPAInspector {
         for entry in archive {
             guard entry.type == .file,
                   let components = normalizedComponents(entry.path),
-                  components.count == 3,
-                  components[0].lowercased() == "payload",
-                  components[1].lowercased().hasSuffix(".app"),
-                  components[2].lowercased() == "info.plist" else { continue }
+                  components.count >= 3,
+                  let payloadIndex = components.firstIndex(where: { $0.lowercased() == "payload" }),
+                  payloadIndex + 2 == components.count - 1,
+                  components[payloadIndex + 1].lowercased().hasSuffix(".app"),
+                  components.last?.lowercased() == "info.plist" else { continue }
             guard let plist = try? readPlist(entry, archive: archive) else { continue }
             let packageType = string(plist["CFBundlePackageType"]).uppercased()
             if !packageType.isEmpty && packageType != "APPL" { continue }
-            let prefix = components[0...1].joined(separator: "/") + "/"
+            let prefix = components[0..<(payloadIndex + 2)].joined(separator: "/") + "/"
             candidates.append((entry, plist, prefix))
         }
 
