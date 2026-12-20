@@ -493,62 +493,9 @@ enum SigningService {
             }
         }
 
-        // Discover app bundles from the extracted filesystem, not from ZIP
-        // directory records (many IPA producers omit those records).
-        // Do not require the executable to exist during discovery: some archives
-        // store it as a symlink, and the bundle can still be identified by Info.plist.
-        let payload = work.appendingPathComponent("Payload", isDirectory: true)
-        let fileManager = FileManager.default
-        var applicationCandidates: [URL] = []
-
-        func readBundleInfo(_ bundleURL: URL) -> [String: Any]? {
-            let infoURL = bundleURL.appendingPathComponent("Info.plist")
-            guard let data = try? Data(contentsOf: infoURL),
-                  let object = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) else {
-                return nil
-            }
-            return object as? [String: Any]
-        }
-
-        // Search Payload first. Enumerate hidden entries too; app bundle contents
-        // may legitimately include dot-prefixed directories.
-        let searchRoots: [URL] = fileManager.fileExists(atPath: payload.path) ? [payload, work] : [work]
-        var visited = Set<String>()
-        for root in searchRoots {
-            guard let enumerator = fileManager.enumerator(
-                at: root,
-                includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
-                options: []
-            ) else { continue }
-            for case let candidate as URL in enumerator {
-                guard candidate.pathExtension.lowercased() == "app" else { continue }
-                let standardized = candidate.standardizedFileURL.path
-                guard visited.insert(standardized).inserted else { continue }
-                var isDirectory: ObjCBool = false
-                guard fileManager.fileExists(atPath: candidate.path, isDirectory: &isDirectory),
-                      isDirectory.boolValue,
-                      readBundleInfo(candidate) != nil else { continue }
-                applicationCandidates.append(candidate)
-                // Do not descend into nested .app bundles when selecting a host app.
-                enumerator.skipDescendants()
-            }
-        }
-
-        applicationCandidates.sort { lhs, rhs in
-            let lhsInPayload = lhs.standardizedFileURL.path.hasPrefix(payload.standardizedFileURL.path + "/")
-            let rhsInPayload = rhs.standardizedFileURL.path.hasPrefix(payload.standardizedFileURL.path + "/")
-            if lhsInPayload != rhsInPayload { return lhsInPayload }
-            return lhs.pathComponents.count < rhs.pathComponents.count
-        }
-        if applicationCandidates.isEmpty {
-            let directApps = (try? fileManager.contentsOfDirectory(
-                at: payload, includingPropertiesForKeys: [.isDirectoryKey], options: []
-            )) ?? []
-            applicationCandidates.append(contentsOf: directApps.filter {
-                $0.pathExtension.lowercased() == "app" && readBundleInfo($0) != nil
-            })
-        }
-        guard let appURL = applicationCandidates.first else { throw SigningServiceError.invalidIPA }
+        // Main-app discovery belongs to the signing module. It does not call
+        // iPadn's package parser and never selects nested Watch/extension apps.
+        let appURL = try SigningIPAInspector.findMainAppDirectory(in: work)
         try applyOptions(options, to: appURL)
         try removeComponents(removeFiles, from: appURL)
         if let appIconData {
