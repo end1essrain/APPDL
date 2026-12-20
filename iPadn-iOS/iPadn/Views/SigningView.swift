@@ -1,3 +1,100 @@
+@MainActor
+final class SigningLogStore: ObservableObject {
+    @Published private(set) var lines: [String] = []
+    func reset() { lines = [] }
+    func append(_ line: String) { lines.append(line) }
+}
+
+struct SigningProgressView: View {
+    @ObservedObject var logStore: SigningLogStore
+    let isFinished: Bool
+    let failure: String?
+    let onInstall: () -> Void
+    let onExit: () -> Void
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                HStack(spacing: 10) {
+                    if isFinished {
+                        Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                        Text("签名已完成").font(.headline)
+                    } else if failure != nil {
+                        Image(systemName: "xmark.octagon.fill").foregroundStyle(.red)
+                        Text("签名失败").font(.headline)
+                    } else {
+                        ProgressView()
+                        Text("正在签名，请保持 iPadn 在前台…").font(.subheadline)
+                    }
+                    Spacer()
+                }
+                .padding()
+
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 9) {
+                        ForEach(Array(logStore.lines.enumerated()), id: \.offset) { index, line in
+                            HStack(alignment: .top, spacing: 8) {
+                                Text(String(format: "%02d", index + 1))
+                                    .foregroundStyle(.tertiary)
+                                    .monospacedDigit()
+                                Text(line)
+                                    .foregroundStyle(line.hasPrefix("失败：") ? .red : .primary)
+                                    .textSelection(.enabled)
+                            }
+                            .font(.system(.footnote, design: .monospaced))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                    .padding(14)
+                }
+                .background(Color(uiColor: .secondarySystemBackground))
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .padding(.horizontal)
+
+                if let failure {
+                    Text(failure)
+                        .font(.footnote)
+                        .foregroundStyle(.red)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding()
+                }
+                Spacer(minLength: 0)
+            }
+            .safeAreaInset(edge: .bottom) {
+                if isFinished {
+                    HStack(spacing: 12) {
+                        Button(action: onInstall) {
+                            Label("安装", systemImage: "arrow.down.app")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        Button("退出", action: onExit)
+                            .buttonStyle(.bordered)
+                    }
+                    .padding()
+                    .background(.bar)
+                } else if failure != nil {
+                    Button("退出", action: onExit)
+                        .buttonStyle(.bordered)
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .background(.bar)
+                }
+            }
+            .navigationTitle("签名详情")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                if isFinished || failure != nil {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("退出", action: onExit)
+                    }
+                }
+            }
+        }
+        .interactiveDismissDisabled(!isFinished && failure == nil)
+    }
+}
+
 import SwiftUI
 import UniformTypeIdentifiers
 import UIKit
@@ -40,6 +137,10 @@ struct SigningView: View {
     @EnvironmentObject private var store: ToolStore
     @EnvironmentObject private var manager: DownloadManager
     @State private var isSigning = false
+    @StateObject private var signingLogStore = SigningLogStore()
+    @State private var showingSigningProgress = false
+    @State private var signingFinished = false
+    @State private var signingFailure: String?
     @State private var errorMessage: String?
     @State private var showingRenameCertificate = false
     @State private var renamingCertificateID: String?
@@ -491,6 +592,20 @@ struct SigningView: View {
                 .environmentObject(manager)
             }
         }
+        .fullScreenCover(isPresented: $showingSigningProgress) {
+            SigningProgressView(
+                logStore: signingLogStore,
+                isFinished: signingFinished,
+                failure: signingFailure,
+                onInstall: {
+                    showingSigningProgress = false
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                        showingSignedInstall = true
+                    }
+                },
+                onExit: { showingSigningProgress = false }
+            )
+        }
         .alert("签名", isPresented: Binding(
             get: { errorMessage != nil },
             set: { if !$0 { errorMessage = nil } }
@@ -690,8 +805,15 @@ struct SigningView: View {
         )
         isSigning = true
         signedIPAURL = nil
+        signedApp = nil
+        signingLogStore.reset()
+        signingLogStore.append("开始签名：\\(source.lastPathComponent)")
+        signingFinished = false
+        signingFailure = nil
+        showingSigningProgress = true
         Task {
             do {
+                let logStore = signingLogStore
                 let output = try await Task.detached(priority: .userInitiated) {
                     try SigningService.signIPA(
                         at: source,
@@ -704,14 +826,19 @@ struct SigningView: View {
                         injectionURLs: dylibsToInject,
                         injectIntoExtensions: effectiveInjectIntoExtensions,
                         appIconData: iconDataToApply,
-                        removeFiles: filesToRemove
+                        removeFiles: filesToRemove,
+                        progress: { message in
+                            Task { @MainActor in logStore.append(message) }
+                        }
                     )
                 }.value
                 signedIPAURL = output
-                // SigningService has already produced the signed IPA. Do not re-parse its output here:
-                // a metadata inspection failure must not be reported as a signing failure.
+                signedApp = (try? SigningIPAInspector.inspect(output)) ?? selectedApp
+                signingLogStore.append("签名完成，文件已保存到已签名资源库。")
+                signingFinished = true
             } catch {
-                errorMessage = error.localizedDescription
+                signingFailure = error.localizedDescription
+                signingLogStore.append("失败：\\(error.localizedDescription)")
             }
             isSigning = false
         }
