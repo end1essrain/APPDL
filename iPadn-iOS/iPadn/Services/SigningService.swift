@@ -448,10 +448,11 @@ enum SigningService {
         do { input = try Archive(url: sourceURL, accessMode: .read) }
         catch { throw SigningServiceError.invalidIPA }
 
-        progress("IPA 已打开，准备解压 \(input.count) 个文件条目…")
+        let entries = Array(input)
+        let totalEntryCount = entries.count
+        progress("IPA 已打开，准备解压 \(totalEntryCount) 个文件条目…")
         var extractedEntryCount = 0
-        let totalEntryCount = input.count
-        for entry in input {
+        for entry in entries {
             // ZIP entry paths are untrusted. Validate components before building
             // a destination; avoid URL.standardizedFileURL prefix checks here,
             // which can disagree about /private/var symlink spelling on iOS.
