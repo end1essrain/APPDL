@@ -1576,9 +1576,28 @@ private struct FeatherRemovalRulesView: View {
 // Copyright (C) Feather contributors. See https://github.com/claration/Feather.
 struct SigningConfigurationHomeView: View {
     @AppStorage("signing.selectedIPAPath") private var selectedIPAPath = ""
+    @State private var showingUDIDActions = false
+
+    private var embeddedUDID: String? { SigningService.embeddedDeviceUDID() }
 
     var body: some View {
         List {
+            Section("设备") {
+                Button {
+                    showingUDIDActions = true
+                } label: {
+                    HStack {
+                        Label("设备 UDID", systemImage: "number")
+                        Spacer()
+                        Text(embeddedUDID ?? "未读取到")
+                            .font(.caption.monospaced())
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                }
+                .buttonStyle(.plain)
+            }
             Section("签名配置") {
                 NavigationLink {
                     SigningView(workspace: .certificates)
@@ -1606,6 +1625,20 @@ struct SigningConfigurationHomeView: View {
         }
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog("设备 UDID", isPresented: $showingUDIDActions, titleVisibility: .visible) {
+            Button("复制 UDID") {
+                if let embeddedUDID { UIPasteboard.general.string = embeddedUDID }
+            }
+            .disabled(embeddedUDID == nil)
+            Button("获取 UDID") {
+                if let url = URL(string: "https://udid.my") {
+                    UIApplication.shared.open(url)
+                }
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text(embeddedUDID ?? "当前应用的描述文件没有包含唯一设备 UDID。")
+        }
     }
 }
 
