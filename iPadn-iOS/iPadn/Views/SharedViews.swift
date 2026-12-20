@@ -582,14 +582,16 @@ struct RootView: View {
     }
     @ViewBuilder private func tabLabel(_ item: Destination) -> some View {
         if item.id == .signing {
-            Label(item.title) {
+            Label(title: {
+                Text(item.title)
+            }, icon: {
                 Image(systemName: "seal.fill")
                     .overlay {
                         Image(systemName: "pencil")
                             .font(.system(size: 9, weight: .bold))
                             .foregroundStyle(Color(.systemBackground))
                     }
-            }
+            })
         } else {
             Label(item.title, systemImage: item.symbol)
         }
