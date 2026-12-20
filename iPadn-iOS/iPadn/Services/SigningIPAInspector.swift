@@ -74,7 +74,8 @@ enum SigningIPAInspector {
         let name = !itemName.isEmpty ? itemName
             : (!bundleName.isEmpty ? bundleName : url.deletingPathExtension().lastPathComponent)
 
-        let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber)?.int64Value ?? 0
+        let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
+        let size = (attributes?[.size] as? NSNumber)?.int64Value ?? 0
         return SigningAppInfo(
             id: UUID().uuidString,
             name: name,
