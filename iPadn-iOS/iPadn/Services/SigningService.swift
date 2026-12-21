@@ -770,6 +770,7 @@ enum SigningService {
             appURL: appURL,
             profileURL: profileURL,
             teamIdentifier: certificate.teamIdentifier,
+            customIdentifier: customIdentifier,
             workDirectory: work
         )
         if entitlementsURL != nil {
@@ -963,6 +964,7 @@ enum SigningService {
         appURL: URL,
         profileURL: URL,
         teamIdentifier: String,
+        customIdentifier: String,
         workDirectory: URL
     ) throws -> URL? {
         // Feather treats an imported entitlements file as the explicit
@@ -996,7 +998,9 @@ enum SigningService {
             throw SigningServiceError.invalidCertificate
         }
         var merged = profile["Entitlements"] as? [String: Any] ?? [:]
-        let bundleIdentifier = (info["CFBundleIdentifier"] as? String) ?? ""
+        let bundleIdentifier = customIdentifier.isEmpty
+            ? ((info["CFBundleIdentifier"] as? String) ?? "")
+            : customIdentifier
 
         if !bundleIdentifier.isEmpty {
             merged = merged.mapValues { replaceEntitlementWildcards($0, bundleIdentifier: bundleIdentifier) }
@@ -1012,15 +1016,6 @@ enum SigningService {
                 let suffix = String(value.dropFirst(min(11, value.count)))
                 return suffix.isEmpty ? teamIdentifier : "\\(teamIdentifier).\\(suffix)"
             }
-        }
-
-        // Preserve the same exclusions Feather applies when merging app
-        // entitlements into a profile.
-        if let domains = appEntitlements["com.apple.developer.associated-domains"] {
-            _ = domains // Deliberately not copied; profile values remain authoritative.
-        }
-        if let appIdentifier = appEntitlements["application.identifier"] {
-            _ = appIdentifier
         }
 
         let mergedData = try PropertyListSerialization.data(
