@@ -1598,7 +1598,7 @@ struct FeatherSigningOptionsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .fileImporter(
             isPresented: $importingDylibs,
-            allowedContentTypes: [UTType(filenameExtension: "dylib") ?? .data, UTType(filenameExtension: "deb") ?? .data],
+            allowedContentTypes: [UTType(filenameExtension: "dylib") ?? .data],
             allowsMultipleSelection: true
         ) { result in
             guard case .success(let urls) = result else { return }
