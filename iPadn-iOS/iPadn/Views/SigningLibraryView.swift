@@ -299,10 +299,16 @@ struct SigningLibraryView: View {
             do {
                 try manager.copyItem(at: source, to: destination)
             } catch {
-                let detail = copyError?.localizedDescription ?? coordinationError?.localizedDescription ?? "文件提供器没有返回可读取地址。"
-                throw NSError(domain: "iPadn.SigningImport", code: 1, userInfo: [
-                    NSLocalizedDescriptionKey: "无法读取所选 IPA（\(detail)）；直接复制失败（\(error.localizedDescription)）。"
-                ])
+                // A provider may expose readable bytes while rejecting copyItem.
+                do {
+                    let data = try Data(contentsOf: source, options: .mappedIfSafe)
+                    try data.write(to: destination, options: .atomic)
+                } catch {
+                    let detail = copyError?.localizedDescription ?? coordinationError?.localizedDescription ?? "文件提供器没有返回可读取地址。"
+                    throw NSError(domain: "iPadn.SigningImport", code: 1, userInfo: [
+                        NSLocalizedDescriptionKey: "无法读取所选 IPA（\(detail)）；复制和读取文件内容均失败（\(error.localizedDescription)）。"
+                    ])
+                }
             }
         }
         guard manager.fileExists(atPath: destination.path) else {
