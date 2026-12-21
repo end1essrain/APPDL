@@ -145,9 +145,32 @@ struct iPadnApp: App {
                 .environmentObject(store.signer)
                 .tint(UX.tint)
                 .toggleStyle(TintedSwitchToggleStyle())
-                .onOpenURL { store.receiveExternalURL($0) }
+                .onOpenURL { url in
+                    if url.scheme?.lowercased() == "ipadn",
+                       url.host?.lowercased() == "udid" {
+                        let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+                        let value = components?.queryItems?.first(where: {
+                            ["udid", "value"].contains($0.name.lowercased())
+                        })?.value ?? url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+                        if SigningService.isValidDeviceUDID(value) {
+                            UserDefaults.standard.set(
+                                value.trimmingCharacters(in: .whitespacesAndNewlines).uppercased(),
+                                forKey: "signing.deviceUDID"
+                            )
+                            store.infoMessage = "设备 UDID 已自动填入"
+                        } else {
+                            store.infoMessage = "返回的设备 UDID 格式无效"
+                        }
+                    } else {
+                        store.receiveExternalURL(url)
+                    }
+                }
                 .onAppear {
                     configureLock(launching: true)
+                    if (UserDefaults.standard.string(forKey: "signing.deviceUDID") ?? "").isEmpty,
+                       let detectedUDID = SigningService.embeddedDeviceUDID() {
+                        UserDefaults.standard.set(detectedUDID, forKey: "signing.deviceUDID")
+                    }
                     TemporaryExportSweeper.sweepStaleFiles()
                 }
                 .task {
