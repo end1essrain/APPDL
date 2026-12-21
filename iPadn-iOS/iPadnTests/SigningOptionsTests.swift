@@ -123,6 +123,56 @@ final class SigningOptionsTests: XCTestCase {
         XCTAssertNil(SigningService.deviceUDID(fromProvisioningProfileData: multiDeviceData))
     }
 
+    func testEmbeddedProfileUDIDParserHandlesCMSBinaryPlistPayload() throws {
+        let udid = "00008110-0012345678901234"
+        let profile: [String: Any] = ["ProvisionedDevices": [udid]]
+        let binaryPlist = try PropertyListSerialization.data(
+            fromPropertyList: profile,
+            format: .binary,
+            options: 0
+        )
+
+        // Minimal CMS ContentInfo/SignedData envelope containing an OCTET STRING.
+        let dataOID = Data([0x06, 0x09, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x07, 0x01])
+        let signedDataOID = Data([0x06, 0x09, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x07, 0x02])
+        let octets = der(0x04, content: binaryPlist)
+        let explicitContent = der(0xA0, content: octets)
+        var encapContent = dataOID
+        encapContent.append(explicitContent)
+        let encap = der(0x30, content: encapContent)
+        let version = Data([0x02, 0x01, 0x01])
+        let digestAlgorithms = der(0x31, content: Data())
+        var signedPayload = version
+        signedPayload.append(digestAlgorithms)
+        signedPayload.append(encap)
+        let signedData = der(0x30, content: signedPayload)
+        let explicitSignedData = der(0xA0, content: signedData)
+        var contentInfo = signedDataOID
+        contentInfo.append(explicitSignedData)
+        let cmsProfile = der(0x30, content: contentInfo)
+
+        XCTAssertEqual(SigningService.deviceUDID(fromProvisioningProfileData: cmsProfile), udid)
+    }
+
+    private func der(_ tag: UInt8, content: Data) -> Data {
+        var result = Data([tag])
+        let count = content.count
+        if count < 0x80 {
+            result.append(UInt8(count))
+        } else {
+            var value = count
+            var lengthBytes: [UInt8] = []
+            while value > 0 {
+                lengthBytes.insert(UInt8(value & 0xFF), at: 0)
+                value >>= 8
+            }
+            result.append(0x80 | UInt8(lengthBytes.count))
+            result.append(contentsOf: lengthBytes)
+        }
+        result.append(content)
+        return result
+    }
+
     func testDefaultOptionsLeaveInfoPlistUnchanged() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("SigningOptionsDefaults-\(UUID().uuidString)", isDirectory: true)
