@@ -394,8 +394,11 @@ struct RootView: View {
                         .tabItem { tabLabel(accountsDestination) }
                         .tag(TabID.accounts)
                 }
-                .toolbarBackground(.visible, for: .tabBar)
-                .toolbarBackground(.ultraThinMaterial, for: .tabBar)
+                // UIKit's native iPhone tab bar moves items after the fifth
+                // into "More". Keep all six destinations visible in our own
+                // evenly-sized bar while retaining TabView's independent stacks.
+                .toolbar(.hidden, for: .tabBar)
+                .safeAreaInset(edge: .bottom, spacing: 0) { phoneTabBar }
                 .background {
                     TabReselectScroll(
                         selected: tabs.selection,
@@ -590,6 +593,49 @@ struct RootView: View {
             NavigationStack { page(id) }
         }
     }
+    private var phoneTabBar: some View {
+        HStack(spacing: 0) {
+            ForEach(destinations, id: \.id) { item in
+                Button {
+                    store.selectTab(item.id)
+                } label: {
+                    VStack(spacing: 4) {
+                        ZStack(alignment: .topTrailing) {
+                            Image(systemName: item.id == .signing ? "checkmark.seal.fill" : item.symbol)
+                                .font(.system(size: 18, weight: tabs.id == item.id ? .semibold : .regular))
+                            if item.id == .downloads && downloadsBadge > 0 {
+                                Text(downloadsBadge > 99 ? "99+" : "\(downloadsBadge)")
+                                    .font(.system(size: 8, weight: .bold))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 4)
+                                    .padding(.vertical, 2)
+                                    .background(Color.red, in: Capsule())
+                                    .offset(x: 11, y: -7)
+                            }
+                        }
+                        Text(item.title)
+                            .font(.system(size: 10, weight: tabs.id == item.id ? .semibold : .regular))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
+                    .foregroundStyle(tabs.id == item.id ? Color.accentColor : Color.secondary)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 52)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(item.title))
+                .accessibilityValue(tabs.id == item.id ? "已选中" : "")
+            }
+        }
+        .padding(.horizontal, 3)
+        .padding(.top, 5)
+        .background(.ultraThinMaterial)
+        .overlay(alignment: .top) {
+            Rectangle().fill(Color.primary.opacity(0.08)).frame(height: 0.5)
+        }
+    }
+
     @ViewBuilder private func tabLabel(_ item: Destination) -> some View {
         if item.id == .signing {
             Label(title: {
@@ -1635,7 +1681,7 @@ private struct FilesDirectoryView: View {
         .toolbar(isActionBarActive ? .hidden : .visible, for: .tabBar)
         .fileImporter(
             isPresented: $showImporter,
-            allowedContentTypes: [.item],
+            allowedContentTypes: [.item, .data, .archive],
             allowsMultipleSelection: true
         ) { result in
             importFiles(result)
@@ -2072,29 +2118,60 @@ private struct FilesDirectoryView: View {
             message = "导入失败：\(error.localizedDescription)"
         case .success(let urls):
             var failures: [String] = []
+            var importedCount = 0
             for source in urls {
                 let accessed = source.startAccessingSecurityScopedResource()
                 defer { if accessed { source.stopAccessingSecurityScopedResource() } }
                 do {
                     let destination = uniqueURL(for: source.lastPathComponent)
-                    var coordinationError: NSError?
-                    var copyError: Error?
-                    NSFileCoordinator().coordinate(
-                        readingItemAt: source,
-                        options: .withoutChanges,
-                        error: &coordinationError
-                    ) { readable in
-                        do { try FileManager.default.copyItem(at: readable, to: destination) }
-                        catch { copyError = error }
-                    }
-                    if let coordinationError { throw coordinationError }
-                    if let copyError { throw copyError }
+                    try copyImportedItem(from: source, to: destination)
+                    importedCount += 1
                 } catch {
                     failures.append("\(source.lastPathComponent)：\(error.localizedDescription)")
                 }
             }
             refresh()
-            if !failures.isEmpty { message = failures.joined(separator: "\n") }
+            if !failures.isEmpty {
+                message = failures.joined(separator: "\n")
+            } else if importedCount > 0 {
+                message = "已导入 \(importedCount) 个文件。"
+            }
+        }
+    }
+
+    /// Coordinate provider-backed URLs first, then fall back to a direct
+    /// copy while the security-scoped URL is still open. Some document
+    /// providers fail coordination even though their materialized URL is readable.
+    private func copyImportedItem(from source: URL, to destination: URL) throws {
+        let manager = FileManager.default
+        try manager.createDirectory(at: directory, withIntermediateDirectories: true)
+        var coordinated = false
+        var coordinationError: NSError?
+        var copyError: Error?
+        NSFileCoordinator(filePresenter: nil).coordinate(
+            readingItemAt: source,
+            options: .withoutChanges,
+            error: &coordinationError
+        ) { readable in
+            coordinated = true
+            do { try manager.copyItem(at: readable, to: destination) }
+            catch { copyError = error }
+        }
+        if coordinationError != nil || copyError != nil || !coordinated {
+            try? manager.removeItem(at: destination)
+            do {
+                try manager.copyItem(at: source, to: destination)
+            } catch {
+                let detail = copyError?.localizedDescription ?? coordinationError?.localizedDescription ?? "文件提供器没有返回可读取地址。"
+                throw NSError(domain: "iPadn.FileImport", code: 1, userInfo: [
+                    NSLocalizedDescriptionKey: "协调读取失败（\(detail)）；直接复制也失败（\(error.localizedDescription)）。"
+                ])
+            }
+        }
+        guard manager.fileExists(atPath: destination.path) else {
+            throw NSError(domain: "iPadn.FileImport", code: 2, userInfo: [
+                NSLocalizedDescriptionKey: "文件提供器未生成可导入的本地文件。"
+            ])
         }
     }
 
