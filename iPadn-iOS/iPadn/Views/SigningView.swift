@@ -520,6 +520,35 @@ struct SigningView: View {
             }
                 }
                 if workspace == .configuration {
+                Section("设备 UDID") {
+                    TextField("自动读取失败时可手动输入 UDID", text: $deviceUDID)
+                        .font(.system(.footnote, design: .monospaced))
+                        .textInputAutocapitalization(.characters)
+                        .autocorrectionDisabled()
+                    HStack {
+                        Button("自动读取") {
+                            if let value = SigningService.embeddedDeviceUDID() {
+                                deviceUDID = value
+                            } else {
+                                errorMessage = "当前描述文件无法唯一确定设备 UDID，请手动输入。"
+                            }
+                        }
+                        Spacer()
+                        Button("复制") {
+                            UIPasteboard.general.string = deviceUDID
+                        }
+                        .disabled(deviceUDID.isEmpty)
+                        Spacer()
+                        Button("获取 UDID") {
+                            if let url = URL(string: "https://udid.my") { UIApplication.shared.open(url) }
+                        }
+                    }
+                    .font(.footnote)
+                    Text("启动 iPadn 时会尝试从内置描述文件自动读取；如果没有唯一设备记录，可在此手动输入。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
                 Section("签名基础设置") {
                     NavigationLink {
                         SigningView(workspace: .certificates)
