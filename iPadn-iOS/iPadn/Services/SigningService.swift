@@ -52,6 +52,18 @@ struct SigningOptions: Sendable {
     var minimumOSVersion: String? = nil
     var removeProvisioning = false
     var removeFiles: [String] = []
+    var injectPath = "@executable_path"
+    var injectFolder = "/Frameworks/"
+    var disInjectionFiles: [String] = []
+    var appEntitlementsURL: URL? = nil
+    var mergeEntitlements = false
+    var ppqSuffix: String? = nil
+    var identifierReplacements: [String: String] = [:]
+    var displayNameReplacements: [String: String] = [:]
+    var localizedDisplayName: String? = nil
+    var changeLocalizedDisplayName = false
+    var disableLiquidGlass = false
+    var supportLiquidGlass = false
 }
 
 enum SigningServiceError: LocalizedError {
