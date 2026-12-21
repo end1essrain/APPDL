@@ -1678,7 +1678,6 @@ private struct FilesDirectoryView: View {
                 transferActionBar
             }
         }
-        .toolbar(isActionBarActive ? .hidden : .visible, for: .tabBar)
         .fileImporter(
             isPresented: $showImporter,
             allowedContentTypes: [.item, .data, .archive],
@@ -2162,10 +2161,25 @@ private struct FilesDirectoryView: View {
             do {
                 try manager.copyItem(at: source, to: destination)
             } catch {
-                let detail = copyError?.localizedDescription ?? coordinationError?.localizedDescription ?? "文件提供器没有返回可读取地址。"
-                throw NSError(domain: "iPadn.FileImport", code: 1, userInfo: [
-                    NSLocalizedDescriptionKey: "协调读取失败（\(detail)）；直接复制也失败（\(error.localizedDescription)）。"
-                ])
+                // Some document providers return a URL that can be read but
+                // cannot be copied directly. Materialize regular files through
+                // Data while the security-scoped access is still active.
+                let isDirectory = (try? source.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
+                guard !isDirectory else {
+                    let detail = copyError?.localizedDescription ?? coordinationError?.localizedDescription ?? "文件提供器没有返回可读取地址。"
+                    throw NSError(domain: "iPadn.FileImport", code: 1, userInfo: [
+                        NSLocalizedDescriptionKey: "协调读取失败（\(detail)）；直接复制也失败（\(error.localizedDescription)）。"
+                    ])
+                }
+                do {
+                    let data = try Data(contentsOf: source, options: .mappedIfSafe)
+                    try data.write(to: destination, options: .atomic)
+                } catch {
+                    let detail = copyError?.localizedDescription ?? coordinationError?.localizedDescription ?? "文件提供器没有返回可读取地址。"
+                    throw NSError(domain: "iPadn.FileImport", code: 1, userInfo: [
+                        NSLocalizedDescriptionKey: "协调读取失败（\(detail)）；复制和读取文件内容均失败（\(error.localizedDescription)）。"
+                    ])
+                }
             }
         }
         guard manager.fileExists(atPath: destination.path) else {
