@@ -428,7 +428,7 @@ struct SigningView: View {
                         SigningCustomOptionsView(
                             ipaURL: selectedIPAURL,
                             options: $temporarySigningOptions,
-                            injectionURLs: temporarySigningOptions.injectionFiles,
+                            injectionURLs: injectionURLs,
                             onImportDylibs: { importingDylibs = true },
                             onRemoveDylib: { url in
                                 SigningService.removeInjection(url)
