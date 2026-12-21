@@ -878,7 +878,7 @@ struct SigningView: View {
             injectFolder: featherDefaults.injectFolder.rawValue,
             disInjectionFiles: featherDefaults.disInjectionFiles,
             appEntitlementsURL: featherDefaults.appEntitlementsFile,
-            mergeEntitlements: featherDefaults.mergeEntitlements,
+            mergeEntitlements: featherDefaults.mergeEntitlements && featherDefaults.appEntitlementsFile != nil,
             identifierReplacements: featherDefaults.identifiers,
             displayNameReplacements: featherDefaults.displayNames,
             localizedDisplayName: effectiveAppName,
