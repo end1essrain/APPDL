@@ -397,30 +397,6 @@ struct SigningView: View {
                     }
                 }
 
-                Section("设备 UDID") {
-                    TextField("自动读取失败时可手动输入 UDID", text: $deviceUDID)
-                        .font(.system(.footnote, design: .monospaced))
-                        .textInputAutocapitalization(.characters)
-                        .autocorrectionDisabled()
-                    HStack {
-                        Button("自动读取") {
-                            if let value = SigningService.embeddedDeviceUDID() {
-                                deviceUDID = value
-                            } else {
-                                errorMessage = "当前内置描述文件无法唯一确定设备 UDID。请手动输入，签名流程不受影响。"
-                            }
-                        }
-                        Spacer()
-                        Button("获取 UDID") {
-                            SigningService.openUDIDLookup()
-                        }
-                    }
-                    .font(.footnote)
-                    Text("在 UDID.my 结果页点击“复制”后切回 iPadn，应用会自动读取新复制的 UDID 并填入；iOS 可能询问是否允许粘贴。")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-
                 Section("签名证书") {
                     NavigationLink {
                         SigningView(workspace: .certificates)
@@ -523,30 +499,26 @@ struct SigningView: View {
                 }
                 if workspace == .configuration {
                 Section("设备 UDID") {
-                    TextField("自动读取失败时可手动输入 UDID", text: $deviceUDID)
+                    TextField("输入设备 UDID", text: $deviceUDID)
                         .font(.system(.footnote, design: .monospaced))
                         .textInputAutocapitalization(.characters)
                         .autocorrectionDisabled()
-                    HStack {
-                        Button("自动读取") {
-                            if let value = SigningService.embeddedDeviceUDID() {
-                                deviceUDID = value
-                            } else {
-                                errorMessage = "当前描述文件无法唯一确定设备 UDID，请手动输入。"
-                            }
-                        }
-                        Spacer()
-                        Button("复制") {
-                            UIPasteboard.general.string = deviceUDID
-                        }
-                        .disabled(deviceUDID.isEmpty)
-                        Spacer()
+                    HStack(spacing: 12) {
                         Button("获取 UDID") {
                             SigningService.openUDIDLookup()
                         }
+                        Button("粘贴") {
+                            let value = (UIPasteboard.general.string ?? "")
+                                .trimmingCharacters(in: .whitespacesAndNewlines)
+                            if SigningService.isValidDeviceUDID(value) {
+                                deviceUDID = value.uppercased()
+                            } else {
+                                errorMessage = "剪贴板中没有有效的设备 UDID。"
+                            }
+                        }
                     }
                     .font(.footnote)
-                    Text("启动 iPadn 时会尝试从内置描述文件自动读取；如果没有唯一设备记录，可在此手动输入。在 UDID.my 结果页点击“复制”后切回 iPadn，也会自动读取新复制的 UDID。iOS 可能询问是否允许粘贴。")
+                    Text("在 UDID.my 页面复制设备 UDID 后，返回这里点击“粘贴”即可。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -1735,28 +1707,24 @@ struct SigningConfigurationHomeView: View {
     var body: some View {
         List {
             Section("设备 UDID") {
-                TextField("自动读取失败时可手动输入 UDID", text: $deviceUDID)
+                TextField("输入设备 UDID", text: $deviceUDID)
                     .font(.system(.footnote, design: .monospaced))
                     .textInputAutocapitalization(.characters)
                     .autocorrectionDisabled()
-                HStack {
-                    Button("自动读取") {
-                        if let value = SigningService.embeddedDeviceUDID() {
-                            deviceUDID = value
-                        }
-                    }
-                    Spacer()
-                    Button("复制") {
-                        UIPasteboard.general.string = deviceUDID
-                    }
-                    .disabled(deviceUDID.isEmpty)
-                    Spacer()
+                HStack(spacing: 12) {
                     Button("获取 UDID") {
-                        if let url = URL(string: "https://udid.my") { UIApplication.shared.open(url) }
+                        SigningService.openUDIDLookup()
+                    }
+                    Button("粘贴") {
+                        let value = (UIPasteboard.general.string ?? "")
+                            .trimmingCharacters(in: .whitespacesAndNewlines)
+                        if SigningService.isValidDeviceUDID(value) {
+                            deviceUDID = value.uppercased()
+                        }
                     }
                 }
                 .font(.footnote)
-                Text("自动读取仅适用于内置描述文件包含唯一设备 UDID 的情况；读取失败时可直接手动输入。")
+                Text("在 UDID.my 页面复制设备 UDID 后，返回这里点击“粘贴”即可。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
