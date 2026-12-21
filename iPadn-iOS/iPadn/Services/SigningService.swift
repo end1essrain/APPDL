@@ -725,43 +725,109 @@ enum SigningService {
     }
 
     static func applyOptions(_ options: SigningOptions, to appURL: URL) throws {
-        let infoURL = appURL.appendingPathComponent("Info.plist")
-        guard let info = NSMutableDictionary(contentsOf: infoURL) else {
-            throw SigningServiceError.invalidIPA
+        let bundles = [appURL] + extensionBundles(in: appURL)
+        for bundleURL in bundles {
+            let infoURL = bundleURL.appendingPathComponent("Info.plist")
+            guard let info = NSMutableDictionary(contentsOf: infoURL) else {
+                if bundleURL == appURL { throw SigningServiceError.invalidIPA }
+                continue
+            }
+
+            if options.fileSharing {
+                info["UISupportsDocumentBrowser"] = true
+                info["LSSupportsOpeningDocumentsInPlace"] = true
+            }
+            if options.itunesFileSharing { info["UIFileSharingEnabled"] = true }
+            if options.proMotion { info["CADisableMinimumFrameDurationOnPhone"] = true }
+            if options.gameMode { info["GCSupportsGameMode"] = true }
+            if options.iPadFullscreen { info["UIRequiresFullScreen"] = true }
+            if options.removeURLSchemes, bundleURL == appURL {
+                info.removeObject(forKey: "CFBundleURLTypes")
+            }
+            if options.removeSupportedDevices, bundleURL == appURL {
+                info.removeObject(forKey: "UISupportedDevices")
+            }
+            if options.appearance != .system {
+                info["UIUserInterfaceStyle"] = options.appearance.rawValue
+            }
+            if let minimumOSVersion = options.minimumOSVersion {
+                info["MinimumOSVersion"] = minimumOSVersion
+            }
+            if options.disableLiquidGlass {
+                info["UIDesignRequiresCompatibility"] = true
+            } else if options.supportLiquidGlass {
+                info["UIDesignRequiresCompatibility"] = false
+            }
+
+            if let oldIdentifier = info["CFBundleIdentifier"] as? String,
+               let replacement = options.identifierReplacements[oldIdentifier],
+               !replacement.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                info["CFBundleIdentifier"] = replacement
+            }
+            if let oldName = (info["CFBundleDisplayName"] as? String) ?? (info["CFBundleName"] as? String),
+               let replacement = options.displayNameReplacements[oldName],
+               !replacement.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                info["CFBundleDisplayName"] = replacement
+                info["CFBundleName"] = replacement
+            }
+
+            guard info.write(to: infoURL, atomically: true) else {
+                throw SigningServiceError.outputFailed
+            }
         }
 
-        if options.fileSharing {
-            info["UISupportsDocumentBrowser"] = true
-            info["LSSupportsOpeningDocumentsInPlace"] = true
+        if options.changeLocalizedDisplayName,
+           let localizedName = options.localizedDisplayName,
+           !localizedName.isEmpty {
+            try applyLocalizedDisplayName(localizedName, to: appURL)
         }
-        if options.itunesFileSharing {
-            info["UIFileSharingEnabled"] = true
-        }
-        if options.proMotion {
-            info["CADisableMinimumFrameDurationOnPhone"] = true
-        }
-        if options.gameMode {
-            info["GCSupportsGameMode"] = true
-        }
-        if options.iPadFullscreen {
-            info["UIRequiresFullScreen"] = true
-        }
-        if options.removeURLSchemes {
-            info.removeObject(forKey: "CFBundleURLTypes")
-        }
-        if options.removeSupportedDevices {
-            info.removeObject(forKey: "UISupportedDevices")
-        }
-        if options.appearance != .system {
-            info["UIUserInterfaceStyle"] = options.appearance.rawValue
-        }
-        if let minimumOSVersion = options.minimumOSVersion {
-            info["MinimumOSVersion"] = minimumOSVersion
-        }
+    }
 
-        guard info.write(to: infoURL, atomically: true) else {
-            throw SigningServiceError.outputFailed
+    private static func applyLocalizedDisplayName(_ name: String, to appURL: URL) throws {
+        guard let enumerator = FileManager.default.enumerator(
+            at: appURL,
+            includingPropertiesForKeys: [.isRegularFileKey],
+            options: [.skipsHiddenFiles]
+        ) else { return }
+        for case let fileURL as URL in enumerator
+        where fileURL.lastPathComponent == "InfoPlist.strings" && fileURL.path.contains(".lproj/") {
+            guard let strings = NSMutableDictionary(contentsOf: fileURL) else { continue }
+            strings["CFBundleDisplayName"] = name
+            strings["CFBundleName"] = name
+            guard strings.write(to: fileURL, atomically: true) else {
+                throw SigningServiceError.outputFailed
+            }
         }
+    }
+
+    private static func prepareEntitlementsFile(
+        options: SigningOptions,
+        profileURL: URL,
+        workDirectory: URL
+    ) throws -> URL? {
+        guard let customURL = options.appEntitlementsURL else { return nil }
+        let customData = try Data(contentsOf: customURL)
+        guard let customObject = try? PropertyListSerialization.propertyList(
+            from: customData, options: [], format: nil
+        ), let custom = customObject as? [String: Any] else {
+            throw SigningServiceError.invalidCertificate
+        }
+        guard options.mergeEntitlements else { return customURL }
+
+        let profileData = try Data(contentsOf: profileURL)
+        guard let profile = provisioningProfileDictionary(from: profileData) else {
+            throw SigningServiceError.invalidCertificate
+        }
+        var merged = profile["Entitlements"] as? [String: Any] ?? [:]
+        for (key, value) in custom { merged[key] = value }
+        let mergedData = try PropertyListSerialization.data(
+            fromPropertyList: merged,
+            format: .xml,
+            options: 0
+        )
+        let output = workDirectory.appendingPathComponent("iPadn-Merged-Entitlements.plist")
+        try mergedData.write(to: output, options: .atomic)
+        return output
     }
 
     private static func saveCertificates(_ certificates: [SigningCertificate]) throws {
