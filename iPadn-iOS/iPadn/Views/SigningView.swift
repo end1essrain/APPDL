@@ -385,7 +385,7 @@ struct SigningView: View {
                         SigningPropertyEditorView(
                             title: "名称",
                             initialValue: temporarySigningOptions.appName ?? (selectedApp?.name ?? ""),
-                            value: temporaryTextBinding(\\.appName)
+                            value: temporaryTextBinding(\.appName)
                         )
                     } label: {
                         LabeledContent("名称", value: temporarySigningOptions.appName ?? (selectedApp?.name ?? "未知"))
@@ -394,7 +394,7 @@ struct SigningView: View {
                         SigningPropertyEditorView(
                             title: "标识符",
                             initialValue: temporarySigningOptions.appIdentifier ?? (selectedApp?.bundleID ?? ""),
-                            value: temporaryTextBinding(\\.appIdentifier)
+                            value: temporaryTextBinding(\.appIdentifier)
                         )
                     } label: {
                         LabeledContent("标识符", value: temporarySigningOptions.appIdentifier ?? (selectedApp?.bundleID ?? "未知"))
@@ -403,7 +403,7 @@ struct SigningView: View {
                         SigningPropertyEditorView(
                             title: "版本号",
                             initialValue: temporarySigningOptions.appVersion ?? (selectedApp?.version ?? ""),
-                            value: temporaryTextBinding(\\.appVersion)
+                            value: temporaryTextBinding(\.appVersion)
                         )
                     } label: {
                         LabeledContent("版本号", value: temporarySigningOptions.appVersion ?? (selectedApp?.version ?? "未知"))
@@ -535,11 +535,11 @@ struct SigningView: View {
                 }
 
                 Section("默认应用信息") {
-                    TextField("默认应用名称", text: defaultTextBinding(\\.appName))
-                    TextField("默认 Bundle ID", text: defaultTextBinding(\\.appIdentifier))
+                    TextField("默认应用名称", text: defaultTextBinding(\.appName))
+                    TextField("默认 Bundle ID", text: defaultTextBinding(\.appIdentifier))
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                    TextField("默认版本号", text: defaultTextBinding(\\.appVersion))
+                    TextField("默认版本号", text: defaultTextBinding(\.appVersion))
                 }
     
                     NavigationLink {
