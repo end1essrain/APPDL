@@ -431,6 +431,7 @@ struct SigningView: View {
                             onRemoveDylib: { url in
                                 SigningService.removeInjection(url)
                                 temporarySigningOptions.injectionFiles.removeAll { $0 == url }
+                                FeatherSigningOptionsManager.shared.options.injectionFiles.removeAll { $0 == url }
                                 injectionURLs = SigningService.loadInjections()
                             }
                         )
@@ -700,6 +701,7 @@ struct SigningView: View {
                 selectedCertificateID = persistedCertificateID
             }
             reloadCertificates()
+            injectionURLs = SigningService.loadInjections()
             if selectedApp == nil, let selectedIPAURL {
                 selectedApp = try? SigningIPAInspector.inspect(selectedIPAURL)
                 loadOriginalAppIcon(from: selectedIPAURL)
@@ -1399,11 +1401,6 @@ struct FeatherSigningOptionsView: View {
     private var protectionSection: some View {
         Section {
             toggle("PPQ 保护", systemImage: "shield", value: \.ppqProtection)
-            Label("动态保护（暂未实现）", systemImage: "shield.lefthalf.filled")
-                .foregroundStyle(.secondary)
-            Text("动态保护目前没有可用的稳定实现，因此不提供可误开启的开关。基础 PPQ 保护会将随机后缀加入应用标识符。")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
             HStack {
                 Text("随机标识后缀")
                 Spacer()
@@ -1548,15 +1545,10 @@ struct FeatherSigningOptionsView: View {
 
     private var experimentalSection: some View {
         Section {
-            Label("ElleKit 替换 Substrate（未集成组件）", systemImage: "pencil")
-                .foregroundStyle(.secondary)
             toggle("停用 Liquid Glass", systemImage: "18.circle", value: \.experiment_disableLiquidGlass)
                 .disabled(options.experiment_supportLiquidGlass)
             toggle("启用 Liquid Glass", systemImage: "26.circle", value: \.experiment_supportLiquidGlass)
                 .disabled(options.experiment_disableLiquidGlass)
-            Text("ElleKit 二进制尚未集成到 iPadn，暂时禁用此项。Liquid Glass 选项会修改 Info.plist 中的 UIDesignRequiresCompatibility。")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
         } header: {
             Text("实验性")
         } footer: {
