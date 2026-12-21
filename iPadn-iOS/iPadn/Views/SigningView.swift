@@ -316,12 +316,15 @@ struct SigningView: View {
                     Button {
                         Task { await fetchRemoteCertificate() }
                     } label: {
-                        HStack {
-                            if isFetchingRemoteCertificate { ProgressView().tint(.white) }
-                            Text(isFetchingRemoteCertificate ? "正在获取证书…" : "远程获取证书")
-                                .font(.headline)
-                            Spacer()
+                        ZStack {
+                            HStack(spacing: 8) {
+                                if isFetchingRemoteCertificate { ProgressView().tint(.white) }
+                                Text(isFetchingRemoteCertificate ? "正在获取证书…" : "远程获取证书")
+                                    .font(.headline)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .center)
                             Image(systemName: "icloud.and.arrow.down")
+                                .frame(maxWidth: .infinity, alignment: .trailing)
                         }
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
