@@ -830,8 +830,10 @@ enum SigningService {
         ) else { return }
         for case let fileURL as URL in enumerator
         where fileURL.lastPathComponent == "InfoPlist.strings" && fileURL.path.contains(".lproj/") {
-            let relativePath = String(fileURL.path.dropFirst(appURL.path.count))
-            let nestedBundle = relativePath.split(separator: "/").contains {
+            let relativeComponents = String(fileURL.path.dropFirst(appURL.path.count))
+                .split(separator: "/")
+                .map(String.init)
+            let nestedBundle = relativeComponents.contains {
                 $0.hasSuffix(".appex") || ($0.hasSuffix(".app") && $0 != appURL.lastPathComponent)
             }
             guard !nestedBundle,
