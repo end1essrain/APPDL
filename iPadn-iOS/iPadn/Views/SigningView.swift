@@ -413,7 +413,7 @@ struct SigningView: View {
                         }
                         Spacer()
                         Button("获取 UDID") {
-                            if let url = URL(string: "https://udid.my") { UIApplication.shared.open(url) }
+                            SigningService.openUDIDLookup()
                         }
                     }
                     .font(.footnote)
@@ -540,7 +540,7 @@ struct SigningView: View {
                         .disabled(deviceUDID.isEmpty)
                         Spacer()
                         Button("获取 UDID") {
-                            if let url = URL(string: "https://udid.my") { UIApplication.shared.open(url) }
+                            SigningService.openUDIDLookup()
                         }
                     }
                     .font(.footnote)
