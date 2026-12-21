@@ -130,9 +130,6 @@ struct SigningView: View {
     @State private var importingIPA = false
     @AppStorage("signing.selectedIPAPath") private var selectedIPAPath = ""
     @State private var selectedApp: SigningAppInfo?
-    @AppStorage("signing.customBundleID") private var customBundleID = ""
-    @AppStorage("signing.customAppName") private var customAppName = ""
-    @AppStorage("signing.customVersion") private var customVersion = ""
     @AppStorage("signing.deviceUDID") private var deviceUDID = ""
     @State private var signedIPAURL: URL?
     @State private var signedApp: SigningAppInfo?
@@ -167,6 +164,24 @@ struct SigningView: View {
 
     private var selectedCertificate: SigningCertificate? {
         certificates.first { $0.id == selectedCertificateID } ?? certificates.first
+    }
+
+    private func temporaryTextBinding(
+        _ keyPath: WritableKeyPath<FeatherSigningOptions, String?>
+    ) -> Binding<String> {
+        Binding(
+            get: { temporarySigningOptions[keyPath: keyPath] ?? "" },
+            set: { temporarySigningOptions[keyPath: keyPath] = $0.isEmpty ? nil : $0 }
+        )
+    }
+
+    private func defaultTextBinding(
+        _ keyPath: WritableKeyPath<FeatherSigningOptions, String?>
+    ) -> Binding<String> {
+        Binding(
+            get: { FeatherSigningOptionsManager.shared.options[keyPath: keyPath] ?? "" },
+            set: { FeatherSigningOptionsManager.shared.options[keyPath: keyPath] = $0.isEmpty ? nil : $0 }
+        )
     }
 
     var body: some View {
@@ -369,29 +384,29 @@ struct SigningView: View {
                     NavigationLink {
                         SigningPropertyEditorView(
                             title: "名称",
-                            initialValue: customAppName.isEmpty ? (selectedApp?.name ?? "") : customAppName,
-                            value: $customAppName
+                            initialValue: temporarySigningOptions.appName ?? (selectedApp?.name ?? ""),
+                            value: temporaryTextBinding(\\.appName)
                         )
                     } label: {
-                        LabeledContent("名称", value: customAppName.isEmpty ? (selectedApp?.name ?? "未知") : customAppName)
+                        LabeledContent("名称", value: temporarySigningOptions.appName ?? (selectedApp?.name ?? "未知"))
                     }
                     NavigationLink {
                         SigningPropertyEditorView(
                             title: "标识符",
-                            initialValue: customBundleID.isEmpty ? (selectedApp?.bundleID ?? "") : customBundleID,
-                            value: $customBundleID
+                            initialValue: temporarySigningOptions.appIdentifier ?? (selectedApp?.bundleID ?? ""),
+                            value: temporaryTextBinding(\\.appIdentifier)
                         )
                     } label: {
-                        LabeledContent("标识符", value: customBundleID.isEmpty ? (selectedApp?.bundleID ?? "未知") : customBundleID)
+                        LabeledContent("标识符", value: temporarySigningOptions.appIdentifier ?? (selectedApp?.bundleID ?? "未知"))
                     }
                     NavigationLink {
                         SigningPropertyEditorView(
                             title: "版本号",
-                            initialValue: customVersion.isEmpty ? (selectedApp?.version ?? "") : customVersion,
-                            value: $customVersion
+                            initialValue: temporarySigningOptions.appVersion ?? (selectedApp?.version ?? ""),
+                            value: temporaryTextBinding(\\.appVersion)
                         )
                     } label: {
-                        LabeledContent("版本号", value: customVersion.isEmpty ? (selectedApp?.version ?? "未知") : customVersion)
+                        LabeledContent("版本号", value: temporarySigningOptions.appVersion ?? (selectedApp?.version ?? "未知"))
                     }
                 }
 
@@ -519,12 +534,12 @@ struct SigningView: View {
                     }
                 }
 
-                Section("应用信息") {
-                    TextField("应用名称（留空则使用默认配置）", text: $customAppName)
-                    TextField("Bundle ID（留空则使用默认配置）", text: $customBundleID)
+                Section("默认应用信息") {
+                    TextField("默认应用名称", text: defaultTextBinding(\\.appName))
+                    TextField("默认 Bundle ID", text: defaultTextBinding(\\.appIdentifier))
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                    TextField("版本号（留空则使用默认配置）", text: $customVersion)
+                    TextField("默认版本号", text: defaultTextBinding(\\.appVersion))
                 }
     
                     NavigationLink {
@@ -738,9 +753,6 @@ struct SigningView: View {
             loadOriginalAppIcon(from: url)
             temporarySigningOptions = FeatherSigningOptionsManager.shared.options
             appIconData = nil
-            customBundleID = ""
-            customAppName = ""
-            customVersion = ""
             signedIPAURL = nil
             signedApp = nil
         } catch {
@@ -811,10 +823,7 @@ struct SigningView: View {
                 loadOriginalAppIcon(from: url)
                 temporarySigningOptions = FeatherSigningOptionsManager.shared.options
                 appIconData = nil
-                    customBundleID = ""
-                customAppName = ""
-                customVersion = ""
-                signedIPAURL = nil
+                    signedIPAURL = nil
                 signedApp = nil
             } catch {
                 errorMessage = error.localizedDescription
@@ -825,10 +834,10 @@ struct SigningView: View {
     private func startSigning() {
         guard let source = selectedIPAURL, let certificate = selectedCertificate else { return }
         let password = certificatePassword
-        let bundleID = customBundleID.trimmingCharacters(in: .whitespacesAndNewlines)
-        let appName = customAppName.trimmingCharacters(in: .whitespacesAndNewlines)
-        let version = customVersion.trimmingCharacters(in: .whitespacesAndNewlines)
         var featherDefaults = temporarySigningOptions
+        let bundleID = (featherDefaults.appIdentifier ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let appName = (featherDefaults.appName ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let version = (featherDefaults.appVersion ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         let hadUnsupportedDynamicProtection = featherDefaults.dynamicProtection
         let hadUnsupportedElleKit = featherDefaults.experiment_replaceSubstrateWithEllekit
         let hadUnsupportedOnlyModify = featherDefaults.signingOption == .onlyModify
@@ -844,6 +853,11 @@ struct SigningView: View {
            let originalIdentifier = selectedApp?.bundleID,
            let replacement = featherDefaults.identifiers[originalIdentifier] {
             effectiveBundleID = replacement
+        }
+        if featherDefaults.ppqProtection {
+            if effectiveBundleID.isEmpty {
+                effectiveBundleID = selectedApp?.bundleID ?? ""
+            }
         }
         if featherDefaults.ppqProtection,
            !effectiveBundleID.isEmpty,
