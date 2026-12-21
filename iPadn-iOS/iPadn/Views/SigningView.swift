@@ -833,10 +833,30 @@ struct SigningView: View {
         let shouldInjectIntoExtensions = injectIntoExtensions
         let iconDataToApply = appIconData
         let filesToRemove = featherDefaults.removeFiles
-        let effectiveBundleID = bundleID.isEmpty ? (featherDefaults.appIdentifier ?? "") : bundleID
-        let effectiveAppName = appName.isEmpty ? (featherDefaults.appName ?? "") : appName
+        var effectiveBundleID = bundleID.isEmpty ? (featherDefaults.appIdentifier ?? "") : bundleID
+        if bundleID.isEmpty,
+           let originalIdentifier = selectedApp?.bundleID,
+           let replacement = featherDefaults.identifiers[originalIdentifier] {
+            effectiveBundleID = replacement
+        }
+        if featherDefaults.ppqProtection,
+           !effectiveBundleID.isEmpty,
+           !featherDefaults.ppqString.isEmpty {
+            let suffix = featherDefaults.ppqString.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !suffix.isEmpty && !effectiveBundleID.hasSuffix("." + suffix) {
+                effectiveBundleID += "." + suffix
+            }
+        }
+        var effectiveAppName = appName.isEmpty ? (featherDefaults.appName ?? "") : appName
+        if effectiveAppName.isEmpty,
+           let originalName = selectedApp?.name,
+           let replacement = featherDefaults.displayNames[originalName] {
+            effectiveAppName = replacement
+        }
         let effectiveVersion = version.isEmpty ? (featherDefaults.appVersion ?? "") : version
         let effectiveInjectIntoExtensions = shouldInjectIntoExtensions || featherDefaults.injectIntoExtensions
+        let shouldInstallAfterSigning = featherDefaults.post_installAppAfterSigned
+        let shouldDeleteSourceAfterSigning = featherDefaults.post_deleteAppAfterSigned
         let featherAppearance: SigningAppearance = switch featherDefaults.appAppearance {
         case .default: .system
         case .light: .light
@@ -853,7 +873,18 @@ struct SigningView: View {
             appearance: SigningAppearance(rawValue: appearanceRaw) == .system ? featherAppearance : (SigningAppearance(rawValue: appearanceRaw) ?? .system),
             minimumOSVersion: featherDefaults.minimumAppRequirement == .default ? nil : featherDefaults.minimumAppRequirement.rawValue,
             removeProvisioning: featherDefaults.removeProvisioning,
-            removeFiles: featherDefaults.removeFiles
+            removeFiles: featherDefaults.removeFiles,
+            injectPath: featherDefaults.injectPath.rawValue,
+            injectFolder: featherDefaults.injectFolder.rawValue,
+            disInjectionFiles: featherDefaults.disInjectionFiles,
+            appEntitlementsURL: featherDefaults.appEntitlementsFile,
+            mergeEntitlements: featherDefaults.mergeEntitlements,
+            identifierReplacements: featherDefaults.identifiers,
+            displayNameReplacements: featherDefaults.displayNames,
+            localizedDisplayName: effectiveAppName,
+            changeLocalizedDisplayName: featherDefaults.changeLanguageFilesForCustomDisplayName,
+            disableLiquidGlass: featherDefaults.experiment_disableLiquidGlass,
+            supportLiquidGlass: featherDefaults.experiment_supportLiquidGlass
         )
         isSigning = true
         signedIPAURL = nil
@@ -889,7 +920,22 @@ struct SigningView: View {
                 signedApp = try SigningIPAInspector.inspect(output)
                 signedIconURL = SigningLibraryIconCache.iconURL(for: output)
                 signingLogStore.append("签名完成，文件已保存到已签名资源库。")
+                if shouldDeleteSourceAfterSigning {
+                    if SigningService.deleteManagedIPA(at: source) {
+                        signingLogStore.append("已按设置删除 iPadn 管理目录中的原始 IPA。")
+                    } else {
+                        signingLogStore.append("未删除原始 IPA：源文件不在 iPadn 签名管理目录内，已保留以避免误删外部文件。")
+                    }
+                }
                 signingFinished = true
+                if shouldInstallAfterSigning {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+                        showingSigningProgress = false
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                            showingSignedInstall = true
+                        }
+                    }
+                }
             } catch {
                 signingFailure = error.localizedDescription
                 signingLogStore.append("失败：\(error.localizedDescription)")
