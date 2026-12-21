@@ -220,8 +220,10 @@ enum SigningService {
         guard !urls.isEmpty || !removeLoadCommands.isEmpty else { return }
         let bundles = [appURL] + (includeExtensions ? extensionBundles(in: appURL) : [])
         let useRPath = injectPath == "@rpath"
-        let normalizedFolder = (injectFolder == "/Frameworks/" && useRPath) ? "/" : injectFolder
-        let useFrameworksDirectory = normalizedFolder == "/Frameworks/"
+        // The selected folder controls where the dylib is stored even when
+        // @rpath is used. Feather keeps the file in Frameworks/ and changes
+        // only the Mach-O load command to @rpath/<name>.
+        let useFrameworksDirectory = injectFolder == "/Frameworks/"
 
         for bundleURL in bundles {
             let infoURL = bundleURL.appendingPathComponent("Info.plist")
