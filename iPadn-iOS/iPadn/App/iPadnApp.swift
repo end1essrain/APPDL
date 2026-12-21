@@ -157,7 +157,7 @@ struct iPadnApp: App {
                                 value.trimmingCharacters(in: .whitespacesAndNewlines).uppercased(),
                                 forKey: "signing.deviceUDID"
                             )
-                            store.infoMessage = "设备 UDID 已自动填入"
+                            store.infoMessage = "设备 UDID 已填入"
                         } else {
                             store.infoMessage = "返回的设备 UDID 格式无效"
                         }
