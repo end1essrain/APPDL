@@ -395,7 +395,10 @@ private struct SigningLibraryRow: View {
                 HStack(spacing: 14) {
                     AppIcon(url: iconURL, size: 56)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(app?.name ?? url.deletingPathExtension().lastPathComponent)
+                        // Do not flash the signed IPA's on-disk filename while
+                        // metadata inspection is still loading. Show a stable
+                        // placeholder until the actual app display name is ready.
+                        Text(app?.name ?? (mode == .signed ? "已签名应用" : url.deletingPathExtension().lastPathComponent))
                             .font(.body.weight(.semibold))
                             .foregroundStyle(.primary)
                             .lineLimit(1)
