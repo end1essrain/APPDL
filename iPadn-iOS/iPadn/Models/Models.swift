@@ -431,6 +431,8 @@ struct ToolSettings: Codable, Equatable {
     var directTranslation = false
     var useSignerCache = true
     var appearance = "system"
+    /// Use the floating glass-card tab bar instead of the classic bottom bar.
+    var floatingTabBar = false
     /// 2 once the appearance default is following the system (1.7.0 saved its dark default).
     var appearanceSchema = 2
     var plistServer = ""
@@ -459,6 +461,7 @@ struct ToolSettings: Codable, Equatable {
         case useSignerCache, appearance, plistServer, versionSources, localInstallation, localInstallHost
         case automaticInstallation, updateNotifications, proMode, watchNotifications, searchRegions, priceRegions, baseCurrency, targetPrices
         case appearanceSchema, compatibleDownloadMode, nativeInstallation, versionSourcesSchema, appLock, appLockDelay, showDiscover, showAppScreenshots, showAppReviews
+        case floatingTabBar
         case wifiOnlyDownloads, autoInstall
         case downloadLiveActivity, showHistoryIcons, prioritizeDelistedSearchResults, directTranslation
     }
@@ -504,6 +507,7 @@ struct ToolSettings: Codable, Equatable {
         compatibleDownloadMode = try values.decodeIfPresent(Bool.self, forKey: .compatibleDownloadMode) ?? compatibleDownloadMode
         useSignerCache = try values.decodeIfPresent(Bool.self, forKey: .useSignerCache) ?? useSignerCache
         appearance = try values.decodeIfPresent(String.self, forKey: .appearance) ?? appearance
+        floatingTabBar = try values.decodeIfPresent(Bool.self, forKey: .floatingTabBar) ?? floatingTabBar
         if !["system", "light", "dark"].contains(appearance) { appearance = "system" }
         // Older releases used the presence of appUpdateCheck to identify the
         // 1.7.0 dark default. Keep reading that legacy key for migration only;
