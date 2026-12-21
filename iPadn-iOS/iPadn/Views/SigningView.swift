@@ -498,30 +498,7 @@ struct SigningView: View {
             }
                 }
                 if workspace == .configuration {
-                Section("设备 UDID") {
-                    TextField("输入设备 UDID", text: $deviceUDID)
-                        .font(.system(.footnote, design: .monospaced))
-                        .textInputAutocapitalization(.characters)
-                        .autocorrectionDisabled()
-                    HStack(spacing: 12) {
-                        Button("获取 UDID") {
-                            SigningService.openUDIDLookup()
-                        }
-                        Button("粘贴") {
-                            let value = (UIPasteboard.general.string ?? "")
-                                .trimmingCharacters(in: .whitespacesAndNewlines)
-                            if SigningService.isValidDeviceUDID(value) {
-                                deviceUDID = value.uppercased()
-                            } else {
-                                errorMessage = "剪贴板中没有有效的设备 UDID。"
-                            }
-                        }
-                    }
-                    .font(.footnote)
-                    Text("在 UDID.my 页面复制设备 UDID 后，返回这里点击“粘贴”即可。")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+                
 
                 Section("签名基础设置") {
                     NavigationLink {
@@ -701,10 +678,6 @@ struct SigningView: View {
                 selectedCertificateID = persistedCertificateID
             }
             reloadCertificates()
-            if deviceUDID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-               let detectedUDID = SigningService.embeddedDeviceUDID() {
-                deviceUDID = detectedUDID
-            }
             if selectedApp == nil, let selectedIPAURL {
                 selectedApp = try? SigningIPAInspector.inspect(selectedIPAURL)
                 loadOriginalAppIcon(from: selectedIPAURL)
