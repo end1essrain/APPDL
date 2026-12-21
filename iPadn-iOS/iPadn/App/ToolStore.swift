@@ -146,7 +146,7 @@ struct UndoNotice: Identifiable {
 /// bind directly to `TabID`, while `selection` stays derived from the active
 /// `tabOrder` for vector-icon indexing and legacy integer callers.
 enum TabID: String, CaseIterable, Hashable, Sendable {
-    case search, downloads, packages, signing, purchased, accounts
+    case files, search, downloads, packages, signing, purchased, accounts
 }
 
 enum AccountRoute: Hashable, Codable {
@@ -295,8 +295,7 @@ final class ToolStore: ObservableObject {
     let tabs = TabState()
     let accountNav = AccountNavigation()
     var tabOrder: [TabID] {
-        let order: [TabID] = [.signing, .packages, .downloads, .search, .accounts]
-        return order
+        [.files, .signing, .packages, .downloads, .search, .accounts]
     }
     func selectTab(_ id: TabID) {
         tabs.select(id, in: tabOrder)

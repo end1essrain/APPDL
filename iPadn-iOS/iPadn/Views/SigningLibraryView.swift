@@ -51,6 +51,7 @@ struct SigningLibraryView: View {
     @EnvironmentObject private var store: ToolStore
     @EnvironmentObject private var manager: DownloadManager
     @AppStorage("signing.selectedIPAPath") private var selectedIPAPath = ""
+    @AppStorage("signing.pendingIPAPath") private var pendingIPAPath = ""
     @AppStorage("signing.customBundleID") private var customBundleID = ""
     @AppStorage("signing.customAppName") private var customAppName = ""
     @AppStorage("signing.customVersion") private var customVersion = ""
@@ -138,7 +139,13 @@ struct SigningLibraryView: View {
         .navigationDestination(isPresented: $showingSigning) {
             SigningView(workspace: .signing)
         }
-        .onAppear(perform: reload)
+        .onAppear {
+            reload()
+            consumePendingIPA()
+        }
+        .onChange(of: pendingIPAPath) { _, _ in
+            consumePendingIPA()
+        }
         .fileImporter(
             isPresented: $importing,
             // IPA is a ZIP-based package and some Files/LiveContainer providers
@@ -238,6 +245,19 @@ struct SigningLibraryView: View {
         customVersion = ""
         onSelectIPA(url)
         showingSigning = true
+    }
+
+    /// Receives an IPA handed off by the Files tab after that tab selects Signing.
+    private func consumePendingIPA() {
+        guard mode == .unsigned, !pendingIPAPath.isEmpty else { return }
+        let path = pendingIPAPath
+        pendingIPAPath = ""
+        guard FileManager.default.fileExists(atPath: path) else {
+            alert = .error("待签名 IPA 已不存在，请重新从文件分类选择。")
+            return
+        }
+        reload()
+        selectAndSign(URL(fileURLWithPath: path))
     }
 
     private func importIPA(_ source: URL) throws -> URL {
