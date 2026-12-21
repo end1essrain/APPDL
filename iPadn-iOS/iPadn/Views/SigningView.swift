@@ -271,10 +271,7 @@ struct SigningView: View {
                                     }
                                     Spacer()
                                     VStack(alignment: .trailing, spacing: 4) {
-                                        if certificate.isDefault == true {
-                                            Text("默认").font(.caption2.weight(.semibold)).foregroundStyle(.tint)
-                                        }
-                                        if certificate.isExpired {
+                                                if certificate.isExpired {
                                             Text("已过期").font(.caption).foregroundStyle(.red)
                                         } else if certificate.daysUntilExpiration <= 30 {
                                             Text("即将过期").font(.caption).foregroundStyle(.orange)
@@ -315,7 +312,7 @@ struct SigningView: View {
                             .foregroundStyle(.white)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 12)
-                            .background(Color.purple, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .background(Color.green, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                             .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
                     .buttonStyle(.plain)
@@ -332,8 +329,6 @@ struct SigningView: View {
                                 Spacer()
                                 if isFetchingRemoteCertificate {
                                     ProgressView().tint(.white)
-                                } else {
-                                    Image(systemName: "icloud.and.arrow.down")
                                 }
                             }
                         }
@@ -430,8 +425,6 @@ struct SigningView: View {
                             Spacer()
                             if selectedCertificate?.isExpired == true {
                                 Text("已过期").font(.caption).foregroundStyle(.red)
-                            } else if selectedCertificate?.isDefault == true {
-                                Text("默认").font(.caption).foregroundStyle(.tint)
                             }
                         }
                     }
@@ -651,13 +644,13 @@ struct SigningView: View {
             isPresented: $showingRemoteCertificateChoices,
             titleVisibility: .visible
         ) {
-            Button("下载账号一") {
+            Button("账号1") {
                 Task { await importRemoteCertificate(accountName: "账号一") }
             }
-            Button("下载账号二") {
+            Button("账号2") {
                 Task { await importRemoteCertificate(accountName: "账号二") }
             }
-            Button("两个都下载") {
+            Button("全部导入") {
                 Task {
                     await importRemoteCertificate(accountName: "账号一")
                     await importRemoteCertificate(accountName: "账号二")
@@ -667,7 +660,7 @@ struct SigningView: View {
                 pendingRemoteCertificates.removeAll()
             }
         } message: {
-            Text("请选择要导入的证书。两个账号的证书相互独立。")
+            Text("请选择要导入的证书 两个账号的证书相互独立")
         }
         .sheet(isPresented: $showingRenameCertificate) {
             NavigationStack {
@@ -1464,10 +1457,13 @@ struct FeatherSigningOptionsView: View {
                 Text("随机标识后缀")
                 Spacer()
                 Text(options.ppqString).foregroundStyle(.secondary)
-                Button("编辑") {
+                Button {
                     randomStringDraft = options.ppqString
                     showingRandomString = true
+                } label: {
+                    Image(systemName: "pencil")
                 }
+                .accessibilityLabel("编辑随机标识后缀")
             }
             NavigationLink {
                 FeatherReplacementRulesView(title: "标识符替换规则", values: $options.identifiers)
@@ -1736,7 +1732,8 @@ struct SigningConfigurationHomeView: View {
                             Text("获取 UDID").lineLimit(1)
                         }
                         .font(.footnote.weight(.medium))
-                        .frame(maxWidth: .infinity, minHeight: 36, alignment: .center)
+                        .frame(minHeight: 36, alignment: .center)
+                        .padding(.horizontal, 14)
                         .contentShape(Capsule())
                     }
                     .buttonStyle(.borderedProminent)
