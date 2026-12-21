@@ -1366,13 +1366,6 @@ struct FeatherSigningOptionsView: View {
         self.temporaryOptions = temporaryOptions
     }
 
-    private func optionalText(_ keyPath: WritableKeyPath<FeatherSigningOptions, String?>) -> Binding<String> {
-        Binding(
-            get: { options[keyPath: keyPath] ?? "" },
-            set: { options[keyPath: keyPath] = $0.isEmpty ? nil : $0 }
-        )
-    }
-
     private func toggle(_ title: String, systemImage: String, value: WritableKeyPath<FeatherSigningOptions, Bool>) -> some View {
         Toggle(isOn: Binding(
             get: { options[keyPath: value] },
