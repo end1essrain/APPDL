@@ -13,7 +13,7 @@ struct SettingsView: View {
             case .root: return "设置"
             case .downloads: return "下载"
             case .follow: return "关注"
-            case .appearance: return "外观与图标"
+            case .appearance: return "外观"
             case .lock: return "应用锁"
             case .sources: return "历史版本来源"
             case .maintenance: return "备份与维护"
@@ -24,8 +24,6 @@ struct SettingsView: View {
     @EnvironmentObject private var store: ToolStore
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
-    @StateObject private var icons = AppIconService()
-    @State private var iconIssue: String?
     @State private var addingSource = false
     /// Results of the last "check all sources", by source.
     @State private var sourceChecks: [UUID: SourceCheckState] = [:]
@@ -43,15 +41,6 @@ struct SettingsView: View {
     @State private var backupConflictPolicy: AccountBackupConflictPolicy = .skipExisting
     @State private var restoreDeviceIdentity = true
     @State private var clearCache = false
-    /// The appearance the home screen icon has: fixed by the icon theme, or the
-    /// system's (not iPadn's own appearance setting) when following the system.
-    private var iconScheme: ColorScheme {
-        switch icons.theme {
-        case .light: return .light
-        case .dark: return .dark
-        case .automatic: return UIScreen.main.traitCollection.userInterfaceStyle == .dark ? .dark : .light
-        }
-    }
     private func pageLink(_ page: Page, _ symbol: String, _ identifier: String) -> some View {
         NavigationLink(value: AccountRoute.settings(page)) { Label(page.title, systemImage: symbol) }
             .accessibilityIdentifier(identifier)
@@ -208,54 +197,6 @@ struct SettingsView: View {
             } footer: {
                 Text("经典样式保留原有底部导航栏；悬浮卡片采用独立搜索按钮与玻璃质感悬浮导航。切换不会改变分类顺序或页面状态。")
             }
-            Section {
-                ForEach(AppIconService.Choice.allCases) { choice in
-                    Button {
-                        Task {
-                            do { try await icons.select(choice) }
-                            catch { iconIssue = error.localizedDescription }
-                        }
-                    } label: {
-                        HStack(spacing: 14) {
-                            // The preview shows the chosen theme (or the current one when following the system).
-                            Image(choice.preview).resizable().scaledToFit().frame(width: 48, height: 48)
-                                .clipShape(RoundedRectangle(cornerRadius: 11)).accessibilityHidden(true)
-                                .environment(\.colorScheme, iconScheme)
-                            Text(choice.title).foregroundStyle(.primary)
-                            Spacer()
-                            if icons.changing && choice != icons.selected { ProgressView() }
-                            else if icons.awaitingSystem?.style == choice {
-                                Image(systemName: "clock").foregroundStyle(.secondary)
-                                    .accessibilityLabel("等待系统同步")
-                            }
-                            else if icons.selected == choice { Image(systemName: "checkmark").foregroundStyle(.primary) }
-                        }.frame(minHeight: 54).contentShape(Rectangle())
-                    }.buttonStyle(.plain).disabled(icons.changing || !icons.supported)
-                        .accessibilityIdentifier("settings.icon." + choice.rawValue)
-                        .accessibilityAddTraits(icons.selected == choice ? .isSelected : [])
-                        .accessibilityRemoveTraits(icons.selected == choice ? [] : .isSelected)
-                        .accessibilityValue(icons.selected == choice ? "已选中" : "未选中")
-                }
-                Picker("图标主题", selection: Binding(get: { icons.theme }, set: { theme in
-                    Task {
-                        do { try await icons.select(theme: theme) }
-                        catch { iconIssue = error.localizedDescription }
-                    }
-                })) {
-                    ForEach(AppIconService.Theme.allCases) { Text($0.title).tag($0) }
-                }
-                .disabled(icons.changing || !icons.supported)
-                .accessibilityIdentifier("settings.icon.theme")
-            } header: { Text("应用图标") } footer: {
-                if let status = icons.statusHint {
-                    Text(status)
-                        .accessibilityIdentifier("settings.icon.status")
-                } else if !icons.supported {
-                    Text("当前设备不支持更换图标。")
-                } else {
-                    Text("默认使用深色图标。「跟随系统」会随主屏幕的浅色、深色和着色外观切换（iOS 18 及更新版本），也可以固定使用浅色图标。")
-                }
-            }
             TranslationSettingsSections()
             }
             if page == .sources {
@@ -399,10 +340,6 @@ struct SettingsView: View {
         }
         }
         .toolPage().navigationTitle(page.title).navigationBarTitleDisplayMode(.inline)
-        .compatibleOnChange(of: scenePhase) { phase in if phase == .active { icons.refresh() } }
-        .alert("图标未更改", isPresented: Binding(get: { iconIssue != nil }, set: { if !$0 { iconIssue = nil } })) {
-            Button("知道了", role: .cancel) { iconIssue = nil }
-        } message: { Text(iconIssue ?? "") }
         .sheet(isPresented: $addingSource) { AddVersionSourceView() }
         .sheet(isPresented: $exportingBackupSheet, onDismiss: {
             if let url = pendingExportURL {
