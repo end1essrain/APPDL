@@ -152,7 +152,7 @@ struct SigningLibraryView: View {
             // report it as public.data or public.zip-archive instead of the
             // imported com.apple.itunes.ipa UTI. Accept data here, then validate
             // the .ipa extension before copying it into the signing library.
-            allowedContentTypes: [.data],
+            allowedContentTypes: [.item, .data, .archive],
             allowsMultipleSelection: true
         ) { result in
             switch result {
@@ -275,27 +275,43 @@ struct SigningLibraryView: View {
             destination = directory.appendingPathComponent(base + "-" + String(UUID().uuidString.prefix(8))).appendingPathExtension("ipa")
         }
 
-        // Files/iCloud/LiveContainer document providers may vend coordinated
-        // URLs. Copy while the provider grants read access, just like the
-        // package-import pipeline, rather than copying the proxy URL directly.
+        // A few Files/iCloud/LiveContainer providers expose a security-scoped
+        // URL but reject coordinated reads. Try the coordinated URL first and
+        // then copy the still-authorized source URL before releasing its scope.
+        let manager = FileManager.default
+        var coordinated = false
         var coordinationError: NSError?
         var copyError: Error?
-        NSFileCoordinator().coordinate(
+        NSFileCoordinator(filePresenter: nil).coordinate(
             readingItemAt: source,
             options: .withoutChanges,
             error: &coordinationError
         ) { readableURL in
+            coordinated = true
+            do { try manager.copyItem(at: readableURL, to: destination) }
+            catch { copyError = error }
+        }
+        if coordinationError != nil || copyError != nil || !coordinated {
+            try? manager.removeItem(at: destination)
             do {
-                try FileManager.default.copyItem(at: readableURL, to: destination)
+                try manager.copyItem(at: source, to: destination)
             } catch {
-                copyError = error
+                let detail = copyError?.localizedDescription ?? coordinationError?.localizedDescription ?? "文件提供器没有返回可读取地址。"
+                throw NSError(domain: "iPadn.SigningImport", code: 1, userInfo: [
+                    NSLocalizedDescriptionKey: "无法读取所选 IPA（\(detail)）；直接复制失败（\(error.localizedDescription)）。"
+                ])
             }
         }
-        if let coordinationError {
-            throw coordinationError
+        guard manager.fileExists(atPath: destination.path) else {
+            throw NSError(domain: "iPadn.SigningImport", code: 2, userInfo: [
+                NSLocalizedDescriptionKey: "文件提供器未生成可读取的 IPA 文件。"
+            ])
         }
-        if let copyError {
-            throw copyError
+        do {
+            _ = try SigningIPAInspector.inspect(destination)
+        } catch {
+            try? manager.removeItem(at: destination)
+            throw error
         }
         return destination
     }
