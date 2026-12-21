@@ -1671,7 +1671,6 @@ private struct FilesDirectoryView: View {
                             }
                         }
                     }
-                    Divider()
                     Button {
                         showsHiddenFiles.toggle()
                     } label: {
