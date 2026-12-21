@@ -567,6 +567,8 @@ struct SigningView: View {
                                 Spacer()
                                 Button(role: .destructive) {
                                     SigningService.removeInjection(url)
+                                    temporarySigningOptions.injectionFiles.removeAll { $0 == url }
+                                    FeatherSigningOptionsManager.shared.options.injectionFiles.removeAll { $0 == url }
                                     injectionURLs = SigningService.loadInjections()
                                 } label: {
                                     Image(systemName: "trash")
@@ -848,7 +850,7 @@ struct SigningView: View {
         let dylibsToInject = Array(Set(injectionURLs + featherDefaults.injectionFiles))
         let iconDataToApply = appIconData
         let filesToRemove = featherDefaults.removeFiles
-        var effectiveBundleID = bundleID.isEmpty ? (featherDefaults.appIdentifier ?? "") : bundleID
+        var effectiveBundleID = bundleID
         if bundleID.isEmpty,
            let originalIdentifier = selectedApp?.bundleID,
            let replacement = featherDefaults.identifiers[originalIdentifier] {
@@ -867,13 +869,13 @@ struct SigningView: View {
                 effectiveBundleID += "." + suffix
             }
         }
-        var effectiveAppName = appName.isEmpty ? (featherDefaults.appName ?? "") : appName
+        var effectiveAppName = appName
         if effectiveAppName.isEmpty,
            let originalName = selectedApp?.name,
            let replacement = featherDefaults.displayNames[originalName] {
             effectiveAppName = replacement
         }
-        let effectiveVersion = version.isEmpty ? (featherDefaults.appVersion ?? "") : version
+        let effectiveVersion = version
         let effectiveInjectIntoExtensions = featherDefaults.injectIntoExtensions
         let shouldInstallAfterSigning = featherDefaults.post_installAppAfterSigned
         let shouldDeleteSourceAfterSigning = featherDefaults.post_deleteAppAfterSigned
