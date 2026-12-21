@@ -198,6 +198,17 @@ struct SettingsView: View {
                 }
             }
             Section {
+                Picker("导航栏样式", selection: $store.settings.floatingTabBar) {
+                    Text("经典样式").tag(false)
+                    Text("悬浮卡片").tag(true)
+                }
+                .accessibilityIdentifier("settings.tab-bar-style")
+            } header: {
+                Text("导航栏")
+            } footer: {
+                Text("经典样式保留原有底部导航栏；悬浮卡片采用独立搜索按钮与玻璃质感悬浮导航。切换不会改变分类顺序或页面状态。")
+            }
+            Section {
                 ForEach(AppIconService.Choice.allCases) { choice in
                     Button {
                         Task {
