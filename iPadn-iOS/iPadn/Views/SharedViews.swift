@@ -602,7 +602,7 @@ struct RootView: View {
                     VStack(spacing: 4) {
                         ZStack(alignment: .topTrailing) {
                             Image(systemName: item.id == .signing ? "checkmark.seal.fill" : item.symbol)
-                                .font(.system(size: 18, weight: tabs.id == item.id ? .semibold : .regular))
+                                .font(.system(size: 22, weight: tabs.id == item.id ? .semibold : .regular))
                             if item.id == .downloads && downloadsBadge > 0 {
                                 Text(downloadsBadge > 99 ? "99+" : "\(downloadsBadge)")
                                     .font(.system(size: 8, weight: .bold))
@@ -614,13 +614,13 @@ struct RootView: View {
                             }
                         }
                         Text(item.title)
-                            .font(.system(size: 10, weight: tabs.id == item.id ? .semibold : .regular))
+                            .font(.system(size: 12, weight: tabs.id == item.id ? .semibold : .regular))
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
                     }
                     .foregroundStyle(tabs.id == item.id ? Color.accentColor : Color.secondary)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 52)
+                    .frame(height: 56)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -1658,12 +1658,28 @@ private struct FilesDirectoryView: View {
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
-                    Picker("排序", selection: $sortMode) {
+                    Section("排序") {
                         ForEach(FileSortMode.allCases) { mode in
-                            Text(mode.title).tag(mode)
+                            Button {
+                                sortMode = mode
+                            } label: {
+                                if sortMode == mode {
+                                    Label(mode.title, systemImage: "checkmark")
+                                } else {
+                                    Text(mode.title)
+                                }
+                            }
                         }
                     }
-                    Toggle("显示隐藏文件", isOn: $showsHiddenFiles)
+                    Divider()
+                    Button {
+                        showsHiddenFiles.toggle()
+                    } label: {
+                        Label(
+                            "显示隐藏文件",
+                            systemImage: showsHiddenFiles ? "eye" : "eye.slash"
+                        )
+                    }
                 } label: {
                     Image(systemName: "ellipsis.circle")
                         .font(.system(size: 18, weight: .semibold))
