@@ -1534,7 +1534,7 @@ struct FeatherSigningOptionsView: View {
             toggle("合并应用原有 Entitlements", systemImage: "doc.plaintext", value: \.mergeEntitlements)
                 .disabled(options.appEntitlementsFile != nil)
             if let file = options.appEntitlementsFile {
-                Label("自定义授权文件：\\(file.lastPathComponent)", systemImage: "doc.badge.checkmark")
+                Label("自定义授权文件：\(file.lastPathComponent)", systemImage: "doc.badge.checkmark")
                     .font(.footnote)
             } else {
                 Text("未指定自定义授权文件时，开启后会读取应用主程序中已有的授权，并与证书描述文件合并。")
