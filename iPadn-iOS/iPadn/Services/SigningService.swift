@@ -453,8 +453,33 @@ enum SigningService {
     /// profile does not tell us which one is currently running this app.
     static func embeddedDeviceUDID() -> String? {
         let profileURL = Bundle.main.bundleURL.appendingPathComponent("embedded.mobileprovision")
-        guard let data = try? Data(contentsOf: profileURL) else { return nil }
-        return deviceUDID(fromProvisioningProfileData: data)
+        guard FileManager.default.fileExists(atPath: profileURL.path) else {
+            NSLog("[iPadn UDID] embedded.mobileprovision is missing from the installed app bundle.")
+            return nil
+        }
+        guard let data = try? Data(contentsOf: profileURL), !data.isEmpty else {
+            NSLog("[iPadn UDID] embedded.mobileprovision exists but cannot be read.")
+            return nil
+        }
+        guard let profile = provisioningProfileDictionary(from: data) else {
+            NSLog("[iPadn UDID] embedded.mobileprovision was read, but CMS/plist parsing failed.")
+            return nil
+        }
+        guard let devices = profile["ProvisionedDevices"] as? [String] else {
+            NSLog("[iPadn UDID] parsed profile has no ProvisionedDevices array (for example, an App Store or enterprise profile).")
+            return nil
+        }
+        guard devices.count == 1, let raw = devices.first else {
+            NSLog("[iPadn UDID] profile lists %ld devices; cannot identify this device from a multi-device profile.", devices.count)
+            return nil
+        }
+        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard isValidDeviceUDID(value) else {
+            NSLog("[iPadn UDID] profile contains a ProvisionedDevices entry with an unsupported UDID format.")
+            return nil
+        }
+        NSLog("[iPadn UDID] successfully read a single provisioned device identifier.")
+        return value
     }
 
     static func deviceUDID(fromProvisioningProfileData data: Data) -> String? {
