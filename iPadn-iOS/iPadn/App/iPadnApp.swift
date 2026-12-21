@@ -167,7 +167,8 @@ struct iPadnApp: App {
                 }
                 .onAppear {
                     configureLock(launching: true)
-                    if (UserDefaults.standard.string(forKey: "signing.deviceUDID") ?? "").isEmpty,
+                    let savedUDID = UserDefaults.standard.string(forKey: "signing.deviceUDID") ?? ""
+                    if !SigningService.isValidDeviceUDID(savedUDID),
                        let detectedUDID = SigningService.embeddedDeviceUDID() {
                         UserDefaults.standard.set(detectedUDID, forKey: "signing.deviceUDID")
                     }
