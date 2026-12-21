@@ -1384,7 +1384,7 @@ struct FeatherSigningOptionsView: View {
                 Text("随机标识后缀")
                 Spacer()
                 Text(options.ppqString).foregroundStyle(.secondary)
-                Button("Edit") {
+                Button("编辑") {
                     randomStringDraft = options.ppqString
                     showingRandomString = true
                 }
@@ -1647,16 +1647,16 @@ struct SigningConfigurationHomeView: View {
                     .font(.system(.footnote, design: .monospaced))
                     .textInputAutocapitalization(.characters)
                     .autocorrectionDisabled()
-                HStack(spacing: 10) {
+                HStack(spacing: 8) {
                     Button {
                         SigningService.openUDIDLookup()
                     } label: {
-                        HStack(spacing: 6) {
+                        HStack(spacing: 4) {
                             Image(systemName: "safari")
                             Text("获取 UDID").lineLimit(1)
                         }
                         .font(.footnote.weight(.medium))
-                        .frame(maxWidth: .infinity, minHeight: 36)
+                        .frame(maxWidth: .infinity, minHeight: 36, alignment: .center)
                         .contentShape(Capsule())
                     }
                     .buttonStyle(.borderedProminent)
@@ -1669,12 +1669,12 @@ struct SigningConfigurationHomeView: View {
                             deviceUDID = value.uppercased()
                         }
                     } label: {
-                        HStack(spacing: 6) {
+                        HStack(spacing: 4) {
                             Image(systemName: "doc.on.clipboard")
                             Text("粘贴").lineLimit(1)
                         }
                         .font(.footnote.weight(.medium))
-                        .frame(maxWidth: .infinity, minHeight: 36)
+                        .frame(minWidth: 76, minHeight: 36, alignment: .center)
                         .contentShape(Capsule())
                     }
                     .buttonStyle(.bordered)
