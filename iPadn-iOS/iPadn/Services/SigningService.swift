@@ -1024,7 +1024,7 @@ enum SigningService {
             }
             merged["keychain-access-groups"] = validGroups.map { value in
                 let suffix = String(value.dropFirst(min(11, value.count)))
-                return suffix.isEmpty ? teamIdentifier : "\\(teamIdentifier).\\(suffix)"
+                return suffix.isEmpty ? teamIdentifier : "\(teamIdentifier).\(suffix)"
             }
         }
 
