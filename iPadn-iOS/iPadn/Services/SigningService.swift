@@ -384,29 +384,44 @@ enum SigningService {
         }
     }
 
-    /// Reads the unique device UDID embedded in this app's own provisioning profile.
-    /// A single-device profile is required; wildcard/enterprise profiles cannot identify this device.
+    /// Reads the UDID from this app's embedded provisioning profile.
+    /// A single-device profile is required: if several devices are listed, the
+    /// profile does not tell us which one is currently running this app.
     static func embeddedDeviceUDID() -> String? {
         let profileURL = Bundle.main.bundleURL.appendingPathComponent("embedded.mobileprovision")
-        guard let data = try? Data(contentsOf: profileURL) else { return nil }
-        let object: Any
-        if let direct = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) {
-            object = direct
-        } else if let range = data.range(of: Data("<?xml".utf8)),
-                  let parsed = try? PropertyListSerialization.propertyList(
-                    from: data.subdata(in: range.lowerBound..<data.endIndex), options: [], format: nil
-                  ) {
-            object = parsed
-        } else {
-            return nil
-        }
-        guard let profile = object as? [String: Any],
+        guard let data = try? Data(contentsOf: profileURL),
+              let profile = provisioningProfileDictionary(from: data),
               let devices = profile["ProvisionedDevices"] as? [String],
               devices.count == 1 else { return nil }
         let value = devices[0].trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        let modern = value.range(of: "^[0-9A-F]{8}-[0-9A-F]{16}$", options: .regularExpression) != nil
-        let legacy = value.range(of: "^[0-9A-F]{40}$", options: .regularExpression) != nil
-        return modern || legacy ? value : nil
+        return isValidDeviceUDID(value) ? value : nil
+    }
+
+    static func isValidDeviceUDID(_ raw: String) -> Bool {
+        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        return value.range(of: "^[0-9A-F]{8}-[0-9A-F]{16}$", options: .regularExpression) != nil
+            || value.range(of: "^[0-9A-F]{40}$", options: .regularExpression) != nil
+    }
+
+    private static func provisioningProfileDictionary(from data: Data) -> [String: Any]? {
+        if let object = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil),
+           let profile = object as? [String: Any] {
+            return profile
+        }
+
+        // A .mobileprovision file is CMS-wrapped. Parse only the embedded XML
+        // plist, not the trailing CMS signature bytes; passing the entire suffix
+        // to PropertyListSerialization can fail even when the profile is valid.
+        let xmlStart = data.range(of: Data("<?xml".utf8))?.lowerBound
+            ?? data.range(of: Data("<plist".utf8))?.lowerBound
+        guard let xmlStart,
+              let plistEnd = data.range(of: Data("</plist>".utf8)),
+              plistEnd.upperBound > xmlStart else { return nil }
+        let plistData = data.subdata(in: xmlStart..<plistEnd.upperBound)
+        guard let object = try? PropertyListSerialization.propertyList(
+            from: plistData, options: [], format: nil
+        ) else { return nil }
+        return object as? [String: Any]
     }
 
     static func setDefaultCertificate(_ certificate: SigningCertificate) throws {
