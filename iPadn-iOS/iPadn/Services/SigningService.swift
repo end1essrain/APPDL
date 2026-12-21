@@ -189,6 +189,22 @@ enum SigningService {
         try? FileManager.default.removeItem(at: url)
     }
 
+    /// Deletes only an IPA stored inside iPadn's own signing workspace.
+    /// External Files/iCloud URLs are deliberately never deleted by this option.
+    static func deleteManagedIPA(at url: URL) -> Bool {
+        let base = rootDirectory.standardizedFileURL.path + "/"
+        let target = url.standardizedFileURL
+        guard target.path.hasPrefix(base),
+              target.pathExtension.lowercased() == "ipa",
+              FileManager.default.fileExists(atPath: target.path) else { return false }
+        do {
+            try FileManager.default.removeItem(at: target)
+            return true
+        } catch {
+            return false
+        }
+    }
+
     private static func injectDylibs(
         _ urls: [URL],
         into appURL: URL,
