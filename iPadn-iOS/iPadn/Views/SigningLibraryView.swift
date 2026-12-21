@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-enum SigningLibraryMode: Equatable {
+enum SigningLibraryMode: Hashable {
     case unsigned
     case signed
 
