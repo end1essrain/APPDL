@@ -1614,6 +1614,13 @@ struct FeatherSigningOptionsView: View {
         }
         .navigationTitle(temporaryOptions == nil ? "签名选项" : "Properties")
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            if options.signingOption == .onlyModify { options.signingOption = .default }
+            if options.dynamicProtection { options.dynamicProtection = false }
+            if options.experiment_replaceSubstrateWithEllekit {
+                options.experiment_replaceSubstrateWithEllekit = false
+            }
+        }
         .fileImporter(
             isPresented: $importingDylibs,
             allowedContentTypes: [UTType(filenameExtension: "dylib") ?? .data],
