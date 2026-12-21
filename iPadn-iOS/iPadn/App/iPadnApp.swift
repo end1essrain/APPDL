@@ -193,6 +193,9 @@ struct iPadnApp: App {
         .onChange(of: scenePhase) { phase in
             if !LocalResources.isPreview { AppLock.shared.sceneChanged(to: phase) }
             if phase == .active {
+                if SigningService.captureUDIDFromClipboardIfAvailable() != nil {
+                    store.infoMessage = "已从剪贴板自动填入设备 UDID"
+                }
                 ManifestBuilder.invalidateLoopbackHostCache()
                 RemotePairingPort.invalidateCache()
                 store.downloads.resumeAutoInstalls()
