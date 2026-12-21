@@ -1824,12 +1824,12 @@ private struct SigningPluginInjectionOptionsView: View {
         Form {
             Section("注入") {
                 Picker("注入路径", selection: $options.injectPath) {
-                    ForEach(FeatherSigningOptions.InjectPath.allCases, id: \\.self) { value in
+                    ForEach(FeatherSigningOptions.InjectPath.allCases, id: \.self) { value in
                         Text(value.rawValue).tag(value)
                     }
                 }
                 Picker("注入目录", selection: $options.injectFolder) {
-                    ForEach(FeatherSigningOptions.InjectFolder.allCases, id: \\.self) { value in
+                    ForEach(FeatherSigningOptions.InjectFolder.allCases, id: \.self) { value in
                         Text(value.rawValue).tag(value)
                     }
                 }
