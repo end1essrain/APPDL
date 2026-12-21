@@ -398,7 +398,9 @@ struct RootView: View {
                 // into "More". Keep all six destinations visible in our own
                 // evenly-sized bar while retaining TabView's independent stacks.
                 .toolbar(.hidden, for: .tabBar)
-                .safeAreaInset(edge: .bottom, spacing: 0) { phoneTabBar }
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if store.settings.floatingTabBar { floatingPhoneTabBar } else { phoneTabBar }
+                }
                 .background {
                     TabReselectScroll(
                         selected: tabs.selection,
@@ -634,6 +636,81 @@ struct RootView: View {
         .overlay(alignment: .top) {
             Rectangle().fill(Color.primary.opacity(0.08)).frame(height: 0.5)
         }
+    }
+
+    /// APPDL-style floating navigation: five destinations in a glass capsule
+    /// and search in its own circular glass control. Selection remains owned
+    /// by the existing TabState/ToolStore, so both styles share navigation.
+    private var floatingPhoneTabBar: some View {
+        HStack(spacing: 12) {
+            HStack(spacing: 0) {
+                ForEach(destinations.filter { $0.id != .search }, id: \.id) { item in
+                    floatingTabButton(item)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            .padding(.horizontal, 7)
+            .frame(height: 58)
+            .background(.ultraThinMaterial, in: Capsule())
+            .overlay(Capsule().stroke(Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.10), lineWidth: 0.7))
+            .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.28 : 0.13), radius: 17, x: 0, y: 7)
+
+            Button {
+                store.selectTab(.search)
+            } label: {
+                Image(systemName: searchDestination.symbol)
+                    .font(.system(size: 20, weight: tabs.id == .search ? .semibold : .medium))
+                    .foregroundStyle(tabs.id == .search ? Color.accentColor : Color.secondary)
+                    .frame(width: 52, height: 52)
+                    .background(.ultraThinMaterial, in: Circle())
+                    .overlay(Circle().stroke(Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.10), lineWidth: 0.7))
+                    .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.28 : 0.13), radius: 17, x: 0, y: 7)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(searchDestination.title))
+            .accessibilityValue(tabs.id == .search ? "已选中" : "")
+            .accessibilityIdentifier("tab.search.floating")
+        }
+        .padding(.horizontal, 14)
+        .padding(.top, 8)
+        .padding(.bottom, 8)
+        .frame(maxWidth: .infinity)
+        .background(Color.clear)
+    }
+
+    private func floatingTabButton(_ item: Destination) -> some View {
+        Button {
+            store.selectTab(item.id)
+        } label: {
+            VStack(spacing: 4) {
+                ZStack(alignment: .topTrailing) {
+                    Image(systemName: item.id == .signing ? "checkmark.seal.fill" : item.symbol)
+                        .font(.system(size: 19, weight: tabs.id == item.id ? .semibold : .regular))
+                    if item.id == .downloads && downloadsBadge > 0 {
+                        Text(downloadsBadge > 99 ? "99+" : "\(downloadsBadge)")
+                            .font(.system(size: 8, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 4)
+                            .padding(.vertical, 2)
+                            .background(Color.red, in: Capsule())
+                            .offset(x: 10, y: -7)
+                    }
+                }
+                Text(item.title)
+                    .font(.system(size: 10, weight: tabs.id == item.id ? .semibold : .regular))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+            }
+            .foregroundStyle(tabs.id == item.id ? Color.accentColor : Color.secondary)
+            .frame(maxWidth: .infinity)
+            .frame(height: 58)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(item.title))
+        .accessibilityValue(tabs.id == item.id ? "已选中" : "")
+        .accessibilityIdentifier("tab.\(item.id).floating")
     }
 
     @ViewBuilder private func tabLabel(_ item: Destination) -> some View {
