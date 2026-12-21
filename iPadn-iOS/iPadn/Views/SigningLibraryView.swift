@@ -143,7 +143,7 @@ struct SigningLibraryView: View {
             reload()
             consumePendingIPA()
         }
-        .onChange(of: pendingIPAPath) { _, _ in
+        .onChange(of: pendingIPAPath) { _ in
             consumePendingIPA()
         }
         .fileImporter(
