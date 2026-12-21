@@ -1003,7 +1003,17 @@ enum SigningService {
             : customIdentifier
 
         if !bundleIdentifier.isEmpty {
-            merged = merged.mapValues { replaceEntitlementWildcards($0, bundleIdentifier: bundleIdentifier) }
+            merged = merged.reduce(into: [:]) { result, entry in
+                if entry.key == "com.apple.developer.associated-domains"
+                    || entry.key == "application.identifier" {
+                    result[entry.key] = entry.value
+                } else {
+                    result[entry.key] = replaceEntitlementWildcards(
+                        entry.value,
+                        bundleIdentifier: bundleIdentifier
+                    )
+                }
+            }
         }
 
         if let keychainGroups = appEntitlements["keychain-access-groups"] as? [Any] {
@@ -1121,15 +1131,16 @@ enum SigningService {
         let sliceEnd = sliceOffset + sliceSize
         guard commandsStart <= sliceEnd,
               Int(commandBytes) <= sliceEnd - commandsStart else { return nil }
+        let commandsEnd = commandsStart + Int(commandBytes)
 
         var cursor = commandsStart
         var signature: (offset: UInt32, size: UInt32)?
         for _ in 0..<min(Int(commandCount), 65536) {
-            guard cursor + 8 <= sliceEnd,
+            guard cursor + 8 <= commandsEnd,
                   let command = read32(cursor, littleEndian: machoLittleEndian),
                   let commandSize = read32(cursor + 4, littleEndian: machoLittleEndian),
                   commandSize >= 8,
-                  Int(commandSize) <= sliceEnd - cursor else { return nil }
+                  Int(commandSize) <= commandsEnd - cursor else { return nil }
             if command == 0x1D, commandSize >= 16,
                let dataOffset = read32(cursor + 8, littleEndian: machoLittleEndian),
                let dataSize = read32(cursor + 12, littleEndian: machoLittleEndian) {
