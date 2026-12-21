@@ -127,7 +127,6 @@ struct SigningView: View {
     @State private var certificatePassword = ""
     @State private var showingAddCertificateSheet = false
     @State private var isFetchingRemoteCertificate = false
-    @State private var showingUDIDActions = false
     @State private var importingIPA = false
     @AppStorage("signing.selectedIPAPath") private var selectedIPAPath = ""
     @State private var selectedApp: SigningAppInfo?
@@ -857,7 +856,14 @@ struct SigningView: View {
         let bundleID = customBundleID.trimmingCharacters(in: .whitespacesAndNewlines)
         let appName = customAppName.trimmingCharacters(in: .whitespacesAndNewlines)
         let version = customVersion.trimmingCharacters(in: .whitespacesAndNewlines)
-        let featherDefaults = temporarySigningOptions
+        var featherDefaults = temporarySigningOptions
+        let hadUnsupportedDynamicProtection = featherDefaults.dynamicProtection
+        let hadUnsupportedElleKit = featherDefaults.experiment_replaceSubstrateWithEllekit
+        let hadUnsupportedOnlyModify = featherDefaults.signingOption == .onlyModify
+        featherDefaults.dynamicProtection = false
+        featherDefaults.experiment_replaceSubstrateWithEllekit = false
+        if hadUnsupportedOnlyModify { featherDefaults.signingOption = .default }
+        temporarySigningOptions = featherDefaults
         let dylibsToInject = Array(Set(injectionURLs + featherDefaults.injectionFiles))
         let shouldInjectIntoExtensions = injectIntoExtensions
         let iconDataToApply = appIconData
@@ -921,6 +927,15 @@ struct SigningView: View {
         signedIconURL = nil
         signingLogStore.reset()
         signingLogStore.append("开始签名：\(source.lastPathComponent)")
+        if hadUnsupportedDynamicProtection {
+            signingLogStore.append("提示：动态保护尚未实现，本次已安全忽略。")
+        }
+        if hadUnsupportedElleKit {
+            signingLogStore.append("提示：ElleKit 组件未集成，本次未执行替换。")
+        }
+        if hadUnsupportedOnlyModify {
+            signingLogStore.append("提示：仅修改模式尚未实现，已自动回退到完整签名。")
+        }
         signingFinished = false
         signingFailure = nil
         showingSigningProgress = true
