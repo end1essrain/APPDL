@@ -1455,19 +1455,19 @@ struct FeatherSigningOptionsView: View {
     private var protectionSection: some View {
         Section {
             toggle("PPQ 保护", systemImage: "shield", value: \.ppqProtection)
-            HStack(spacing: 8) {
-                Button {
-                    randomStringDraft = options.ppqString
-                    showingRandomString = true
-                } label: {
-                    Image(systemName: "pencil")
+            Button {
+                randomStringDraft = options.ppqString
+                showingRandomString = true
+            } label: {
+                HStack {
+                    Label("随机标识后缀", systemImage: "number")
+                    Spacer()
+                    Text(options.ppqString).foregroundStyle(.secondary)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("编辑随机标识后缀")
-                Text("随机标识后缀")
-                Spacer()
-                Text(options.ppqString).foregroundStyle(.secondary)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel("编辑随机标识后缀")
             NavigationLink {
                 FeatherReplacementRulesView(title: "标识符替换规则", values: $options.identifiers)
             } label: {
