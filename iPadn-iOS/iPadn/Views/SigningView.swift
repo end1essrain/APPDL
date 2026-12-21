@@ -316,12 +316,18 @@ struct SigningView: View {
                     Button {
                         Task { await fetchRemoteCertificate() }
                     } label: {
-                        HStack {
-                            if isFetchingRemoteCertificate { ProgressView().tint(.white) }
+                        ZStack {
                             Text(isFetchingRemoteCertificate ? "正在获取证书…" : "远程获取证书")
                                 .font(.headline)
-                            Spacer()
-                            Image(systemName: "icloud.and.arrow.down")
+                                .frame(maxWidth: .infinity)
+                            HStack {
+                                Spacer()
+                                if isFetchingRemoteCertificate {
+                                    ProgressView().tint(.white)
+                                } else {
+                                    Image(systemName: "icloud.and.arrow.down")
+                                }
+                            }
                         }
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
@@ -1800,23 +1806,42 @@ private struct SigningCustomOptionsView: View {
             }
             Section("插件") {
                 NavigationLink {
-                    SigningInjectedDylibsView(
-                        title: "插件",
-                        files: injectionURLs,
-                        onImport: onImportDylibs,
-                        onRemove: onRemoveDylib
-                    )
+                    SigningPluginInjectionOptionsView(options: $options)
                 } label: {
-                    HStack {
-                        Spacer(minLength: 0)
-                        Label("插件", systemImage: "shippingbox")
-                        Spacer(minLength: 0)
-                    }
-                    .frame(maxWidth: .infinity)
+                    Label("插件注入设置", systemImage: "shippingbox")
                 }
             }
         }
         .navigationTitle("自定义")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct SigningPluginInjectionOptionsView: View {
+    @Binding var options: FeatherSigningOptions
+
+    var body: some View {
+        Form {
+            Section("注入") {
+                Picker("注入路径", selection: $options.injectPath) {
+                    ForEach(FeatherSigningOptions.InjectPath.allCases, id: \\.self) { value in
+                        Text(value.rawValue).tag(value)
+                    }
+                }
+                Picker("注入目录", selection: $options.injectFolder) {
+                    ForEach(FeatherSigningOptions.InjectFolder.allCases, id: \\.self) { value in
+                        Text(value.rawValue).tag(value)
+                    }
+                }
+                Toggle("注入到扩展", isOn: $options.injectIntoExtensions)
+            }
+            Section {
+                Text("以上设置会应用于当前 IPA 的本次签名，并传入动态库注入流程。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle("插件")
         .navigationBarTitleDisplayMode(.inline)
     }
 }
