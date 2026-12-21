@@ -1386,9 +1386,9 @@ struct FeatherSigningOptionsView: View {
     private var protectionSection: some View {
         Section {
             toggle("PPQ 保护", systemImage: "shield", value: \.ppqProtection)
-            toggle("动态保护", systemImage: "shield.lefthalf.filled", value: \.dynamicProtection)
-                .disabled(true)
-            Text("动态保护目前没有可用的稳定实现，已禁用，避免开关显示开启却不生效。基础 PPQ 保护会将随机后缀加入应用标识符。")
+            Label("动态保护（暂未实现）", systemImage: "shield.lefthalf.filled")
+                .foregroundStyle(.secondary)
+            Text("动态保护目前没有可用的稳定实现，因此不提供可误开启的开关。基础 PPQ 保护会将随机后缀加入应用标识符。")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
             HStack {
@@ -1513,8 +1513,12 @@ struct FeatherSigningOptionsView: View {
 
     private var entitlementsSection: some View {
         Section {
-            toggle("合并授权 Entitlements", systemImage: "doc.plaintext", value: \.mergeEntitlements)
-                .disabled(options.appEntitlementsFile == nil)
+            if options.appEntitlementsFile != nil {
+                toggle("合并授权 Entitlements", systemImage: "doc.plaintext", value: \.mergeEntitlements)
+            } else {
+                Label("合并授权（请先导入文件）", systemImage: "doc.plaintext")
+                    .foregroundStyle(.secondary)
+            }
             if options.appEntitlementsFile == nil {
                 Text("请先在“自定义 → 应用组件 → 授权”中导入 entitlements 文件。")
                     .font(.footnote)
@@ -1527,8 +1531,8 @@ struct FeatherSigningOptionsView: View {
 
     private var experimentalSection: some View {
         Section {
-            toggle("使用 ElleKit 替换 Substrate", systemImage: "pencil", value: \.experiment_replaceSubstrateWithEllekit)
-                .disabled(true)
+            Label("ElleKit 替换 Substrate（未集成组件）", systemImage: "pencil")
+                .foregroundStyle(.secondary)
             toggle("停用 Liquid Glass", systemImage: "18.circle", value: \.experiment_disableLiquidGlass)
                 .disabled(options.experiment_supportLiquidGlass)
             toggle("启用 Liquid Glass", systemImage: "26.circle", value: \.experiment_supportLiquidGlass)
