@@ -471,35 +471,12 @@ enum SigningService {
             || value.range(of: "^[0-9A-F]{40}$", options: .regularExpression) != nil
     }
 
-    /// Opens UDID.my and records the clipboard generation before leaving iPadn.
-    /// The site exposes a Copy action but no documented app callback URL.
+    /// Opens the device registration page. The user returns to iPadn and
+    /// explicitly taps Paste after copying the UDID on the website.
     @MainActor
     static func openUDIDLookup() {
-        UserDefaults.standard.set(
-            UIPasteboard.general.changeCount,
-            forKey: "signing.udidClipboardBaseline"
-        )
-        UserDefaults.standard.set(true, forKey: "signing.awaitingUDIDClipboard")
         guard let url = URL(string: "https://udid.my") else { return }
         UIApplication.shared.open(url)
-    }
-
-    /// On return from UDID.my, accept only a newly copied, valid UDID.
-    /// This is opt-in (only after tapping "获取 UDID") and never replaces an
-    /// unchanged clipboard value or an invalid/manual value.
-    @MainActor
-    static func captureUDIDFromClipboardIfAvailable() -> String? {
-        let defaults = UserDefaults.standard
-        guard defaults.bool(forKey: "signing.awaitingUDIDClipboard") else { return nil }
-        defaults.removeObject(forKey: "signing.awaitingUDIDClipboard")
-        let baseline = defaults.integer(forKey: "signing.udidClipboardBaseline")
-        defaults.removeObject(forKey: "signing.udidClipboardBaseline")
-        guard UIPasteboard.general.changeCount > baseline,
-              let raw = UIPasteboard.general.string else { return nil }
-        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        guard isValidDeviceUDID(value) else { return nil }
-        defaults.set(value, forKey: "signing.deviceUDID")
-        return value
     }
 
     private static func provisioningProfileDictionary(from data: Data) -> [String: Any]? {
@@ -508,19 +485,97 @@ enum SigningService {
             return profile
         }
 
-        // A .mobileprovision file is CMS-wrapped. Parse only the embedded XML
-        // plist, not the trailing CMS signature bytes; passing the entire suffix
-        // to PropertyListSerialization can fail even when the profile is valid.
-        let xmlStart = data.range(of: Data("<?xml".utf8))?.lowerBound
-            ?? data.range(of: Data("<plist".utf8))?.lowerBound
-        guard let xmlStart,
-              let plistEnd = data.range(of: Data("</plist>".utf8)),
-              plistEnd.upperBound > xmlStart else { return nil }
-        let plistData = data.subdata(in: xmlStart..<plistEnd.upperBound)
-        guard let object = try? PropertyListSerialization.propertyList(
-            from: plistData, options: [], format: nil
-        ) else { return nil }
-        return object as? [String: Any]
+        // Match APP's proven parser: provisioning profiles are CMS SignedData
+        // containers and their eContent may be either XML or binary plist.
+        if let content = cmsContent(from: data),
+           let object = try? PropertyListSerialization.propertyList(from: content, options: [], format: nil),
+           let profile = object as? [String: Any] {
+            return profile
+        }
+
+        if let start = data.range(of: Data("<?xml".utf8)) ?? data.range(of: Data("<plist".utf8)),
+           let end = data.range(of: Data("</plist>".utf8), in: start.lowerBound..<data.endIndex) {
+            let payload = Data(data[start.lowerBound..<end.upperBound])
+            if let object = try? PropertyListSerialization.propertyList(from: payload, options: [], format: nil),
+               let profile = object as? [String: Any] {
+                return profile
+            }
+        }
+
+        if let start = data.range(of: Data("bplist00".utf8)) {
+            let payload = Data(data[start.lowerBound..<data.endIndex])
+            if let object = try? PropertyListSerialization.propertyList(from: payload, options: [], format: nil),
+               let profile = object as? [String: Any] {
+                return profile
+            }
+        }
+        return nil
+    }
+
+    private struct ProvisioningDERNode {
+        let tag: UInt8
+        let start: Int
+        let end: Int
+        let next: Int
+    }
+
+    /// Extracts eContent from the CMS ContentInfo / SignedData wrapper.
+    /// Handles both primitive and constructed OCTET STRING payloads.
+    private static func cmsContent(from data: Data) -> Data? {
+        let bytes = [UInt8](data)
+        guard let top = derNode(bytes, at: 0), top.tag == 0x30 else { return nil }
+        var cursor = top.start
+        guard let contentType = derNode(bytes, at: cursor), contentType.tag == 0x06 else { return nil }
+        cursor = contentType.next
+        guard let explicit = derNode(bytes, at: cursor), explicit.tag == 0xA0,
+              let signedData = derNode(bytes, at: explicit.start), signedData.tag == 0x30 else { return nil }
+
+        var inner = signedData.start
+        guard let version = derNode(bytes, at: inner), version.tag == 0x02 else { return nil }
+        inner = version.next
+        guard let digests = derNode(bytes, at: inner), digests.tag == 0x31 else { return nil }
+        inner = digests.next
+        guard let encap = derNode(bytes, at: inner), encap.tag == 0x30 else { return nil }
+
+        var content = encap.start
+        guard let contentOID = derNode(bytes, at: content), contentOID.tag == 0x06 else { return nil }
+        content = contentOID.next
+        guard let wrapper = derNode(bytes, at: content), wrapper.tag == 0xA0,
+              let octets = derNode(bytes, at: wrapper.start) else { return nil }
+
+        if octets.tag == 0x04 {
+            return Data(bytes[octets.start..<octets.end])
+        }
+        if octets.tag == 0x24 {
+            var offset = octets.start
+            var output: [UInt8] = []
+            while offset < octets.end {
+                guard let child = derNode(bytes, at: offset), child.tag == 0x04 else { return nil }
+                output.append(contentsOf: bytes[child.start..<child.end])
+                offset = child.next
+            }
+            return Data(output)
+        }
+        return nil
+    }
+
+    private static func derNode(_ bytes: [UInt8], at offset: Int) -> ProvisioningDERNode? {
+        guard offset >= 0, offset + 2 <= bytes.count else { return nil }
+        let tag = bytes[offset]
+        var length = Int(bytes[offset + 1])
+        var header = 2
+        if length & 0x80 != 0 {
+            let count = length & 0x7F
+            guard count > 0, count <= 4, offset + 2 + count <= bytes.count else { return nil }
+            length = 0
+            for index in 0..<count {
+                length = (length << 8) | Int(bytes[offset + 2 + index])
+            }
+            header += count
+        }
+        let start = offset + header
+        guard start + length <= bytes.count else { return nil }
+        return ProvisioningDERNode(tag: tag, start: start, end: start + length, next: start + length)
     }
 
     static func setDefaultCertificate(_ certificate: SigningCertificate) throws {
