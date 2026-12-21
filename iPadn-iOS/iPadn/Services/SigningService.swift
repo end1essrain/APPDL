@@ -769,30 +769,28 @@ enum SigningService {
                 continue
             }
 
-            if options.fileSharing {
-                info["UISupportsDocumentBrowser"] = true
-                info["LSSupportsOpeningDocumentsInPlace"] = true
-            }
-            if options.itunesFileSharing { info["UIFileSharingEnabled"] = true }
-            if options.proMotion { info["CADisableMinimumFrameDurationOnPhone"] = true }
-            if options.gameMode { info["GCSupportsGameMode"] = true }
-            if options.iPadFullscreen { info["UIRequiresFullScreen"] = true }
-            if options.removeURLSchemes, bundleURL == appURL {
-                info.removeObject(forKey: "CFBundleURLTypes")
-            }
-            if options.removeSupportedDevices, bundleURL == appURL {
-                info.removeObject(forKey: "UISupportedDevices")
-            }
-            if options.appearance != .system {
-                info["UIUserInterfaceStyle"] = options.appearance.rawValue
-            }
-            if let minimumOSVersion = options.minimumOSVersion {
-                info["MinimumOSVersion"] = minimumOSVersion
-            }
-            if options.disableLiquidGlass {
-                info["UIDesignRequiresCompatibility"] = true
-            } else if options.supportLiquidGlass {
-                info["UIDesignRequiresCompatibility"] = false
+            if bundleURL == appURL {
+                if options.fileSharing {
+                    info["UISupportsDocumentBrowser"] = true
+                    info["LSSupportsOpeningDocumentsInPlace"] = true
+                }
+                if options.itunesFileSharing { info["UIFileSharingEnabled"] = true }
+                if options.proMotion { info["CADisableMinimumFrameDurationOnPhone"] = true }
+                if options.gameMode { info["GCSupportsGameMode"] = true }
+                if options.iPadFullscreen { info["UIRequiresFullScreen"] = true }
+                if options.removeURLSchemes { info.removeObject(forKey: "CFBundleURLTypes") }
+                if options.removeSupportedDevices { info.removeObject(forKey: "UISupportedDevices") }
+                if options.appearance != .system {
+                    info["UIUserInterfaceStyle"] = options.appearance.rawValue
+                }
+                if let minimumOSVersion = options.minimumOSVersion {
+                    info["MinimumOSVersion"] = minimumOSVersion
+                }
+                if options.disableLiquidGlass {
+                    info["UIDesignRequiresCompatibility"] = true
+                } else if options.supportLiquidGlass {
+                    info["UIDesignRequiresCompatibility"] = false
+                }
             }
 
             if let oldIdentifier = info["CFBundleIdentifier"] as? String,
@@ -827,7 +825,12 @@ enum SigningService {
         ) else { return }
         for case let fileURL as URL in enumerator
         where fileURL.lastPathComponent == "InfoPlist.strings" && fileURL.path.contains(".lproj/") {
-            guard let strings = NSMutableDictionary(contentsOf: fileURL) else { continue }
+            let relativePath = String(fileURL.path.dropFirst(appURL.path.count))
+            let nestedBundle = relativePath.split(separator: "/").contains {
+                $0.hasSuffix(".appex") || ($0.hasSuffix(".app") && $0 != appURL.lastPathComponent)
+            }
+            guard !nestedBundle,
+                  let strings = NSMutableDictionary(contentsOf: fileURL) else { continue }
             strings["CFBundleDisplayName"] = name
             strings["CFBundleName"] = name
             guard strings.write(to: fileURL, atomically: true) else {
