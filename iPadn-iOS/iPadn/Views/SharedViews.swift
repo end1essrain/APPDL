@@ -1457,7 +1457,7 @@ private struct FilesInstallRequest: Identifiable {
 }
 
 struct FilesView: View {
-    @State private var transferState = FilesTransferState()
+    @StateObject private var transferState = FilesTransferState()
     @State private var navigationPath: [URL] = []
 
     private static var workspace: URL {
@@ -2245,10 +2245,9 @@ private enum FileSortMode: String, CaseIterable, Identifiable {
     }
 }
 
-@Observable
-private final class FilesTransferState {
-    var urls: [URL] = []
-    var mode: FileTransferMode = .copy
+private final class FilesTransferState: ObservableObject {
+    @Published var urls: [URL] = []
+    @Published var mode: FileTransferMode = .copy
 }
 
 private enum FileTransferMode {
