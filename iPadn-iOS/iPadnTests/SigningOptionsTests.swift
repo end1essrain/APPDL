@@ -99,6 +99,30 @@ final class SigningOptionsTests: XCTestCase {
         XCTAssertEqual(localizedResult["CFBundleName"] as? String, "Localized Example")
     }
 
+
+    func testEmbeddedProfileUDIDParserHandlesCMSTrailingBytes() throws {
+        let udid = "00008110-0012345678901234"
+        let profile: [String: Any] = ["ProvisionedDevices": [udid]]
+        let plist = try PropertyListSerialization.data(
+            fromPropertyList: profile,
+            format: .xml,
+            options: 0
+        )
+        var cmsWrapped = plist
+        cmsWrapped.append(contentsOf: [0x30, 0x82, 0x01, 0x00])
+        XCTAssertEqual(SigningService.deviceUDID(fromProvisioningProfileData: cmsWrapped), udid)
+
+        let multiDeviceProfile: [String: Any] = [
+            "ProvisionedDevices": [udid, "00008110-0012345678909999"]
+        ]
+        let multiDeviceData = try PropertyListSerialization.data(
+            fromPropertyList: multiDeviceProfile,
+            format: .xml,
+            options: 0
+        )
+        XCTAssertNil(SigningService.deviceUDID(fromProvisioningProfileData: multiDeviceData))
+    }
+
     func testDefaultOptionsLeaveInfoPlistUnchanged() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("SigningOptionsDefaults-\(UUID().uuidString)", isDirectory: true)
