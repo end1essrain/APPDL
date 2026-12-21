@@ -46,6 +46,59 @@ final class SigningOptionsTests: XCTestCase {
         XCTAssertNil(result["UISupportedDevices"])
     }
 
+
+    func testReplacementRulesLocalizedNamesAndLiquidGlassAreApplied() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("SigningReplacementTests-\(UUID().uuidString)", isDirectory: true)
+        let app = root.appendingPathComponent("Example.app", isDirectory: true)
+        let extensionURL = app.appendingPathComponent("PlugIns/Widget.appex", isDirectory: true)
+        let localization = app.appendingPathComponent("en.lproj", isDirectory: true)
+        try FileManager.default.createDirectory(at: extensionURL, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: localization, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let mainInfo: [String: Any] = [
+            "CFBundleIdentifier": "com.example.main",
+            "CFBundleDisplayName": "Example"
+        ]
+        let extensionInfo: [String: Any] = [
+            "CFBundleIdentifier": "com.example.widget",
+            "CFBundleDisplayName": "Widget"
+        ]
+        try PropertyListSerialization.data(fromPropertyList: mainInfo, format: .xml, options: 0)
+            .write(to: app.appendingPathComponent("Info.plist"))
+        try PropertyListSerialization.data(fromPropertyList: extensionInfo, format: .xml, options: 0)
+            .write(to: extensionURL.appendingPathComponent("Info.plist"))
+        try PropertyListSerialization.data(
+            fromPropertyList: ["CFBundleDisplayName": "Example", "CFBundleName": "Example"],
+            format: .xml,
+            options: 0
+        ).write(to: localization.appendingPathComponent("InfoPlist.strings"))
+
+        var options = SigningOptions()
+        options.identifierReplacements = ["com.example.widget": "com.example.widget.new"]
+        options.displayNameReplacements = ["Widget": "Widget New"]
+        options.localizedDisplayName = "Localized Example"
+        options.changeLocalizedDisplayName = true
+        options.disableLiquidGlass = true
+        try SigningService.applyOptions(options, to: app)
+
+        let mainResult = try XCTUnwrap(
+            NSDictionary(contentsOf: app.appendingPathComponent("Info.plist")) as? [String: Any]
+        )
+        let extensionResult = try XCTUnwrap(
+            NSDictionary(contentsOf: extensionURL.appendingPathComponent("Info.plist")) as? [String: Any]
+        )
+        let localizedResult = try XCTUnwrap(
+            NSDictionary(contentsOf: localization.appendingPathComponent("InfoPlist.strings")) as? [String: Any]
+        )
+        XCTAssertEqual(mainResult["UIDesignRequiresCompatibility"] as? Bool, true)
+        XCTAssertEqual(extensionResult["CFBundleIdentifier"] as? String, "com.example.widget.new")
+        XCTAssertEqual(extensionResult["CFBundleDisplayName"] as? String, "Widget New")
+        XCTAssertEqual(localizedResult["CFBundleDisplayName"] as? String, "Localized Example")
+        XCTAssertEqual(localizedResult["CFBundleName"] as? String, "Localized Example")
+    }
+
     func testDefaultOptionsLeaveInfoPlistUnchanged() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("SigningOptionsDefaults-\(UUID().uuidString)", isDirectory: true)
