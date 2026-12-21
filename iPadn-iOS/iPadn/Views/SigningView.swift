@@ -1483,6 +1483,11 @@ struct FeatherSigningOptionsView: View {
                 ForEach(FeatherSigningOptions.InjectFolder.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }
             toggle("注入到扩展", systemImage: "syringe", value: \.injectIntoExtensions)
+            NavigationLink {
+                FeatherRemovalRulesView(paths: $options.disInjectionFiles)
+            } label: {
+                Label("移除已有 Dylib 加载路径", systemImage: "minus.circle")
+            }
             if options.injectionFiles.isEmpty {
                 Text("未选择文件。").font(.footnote).foregroundStyle(.secondary)
             } else {
