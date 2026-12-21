@@ -366,6 +366,16 @@ struct SettingsView: View {
                 .padding(.vertical, 2)
                 .accessibilityElement(children: .combine)
             }
+            Section {
+                Text("本軟體由红贝傾情打造")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity)
+                    .multilineTextAlignment(.center)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .padding(.vertical, 8)
+            }
             }
         }
         .compatibleOnChange(of: store.settings.directTranslation) { on in
