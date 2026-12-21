@@ -416,6 +416,9 @@ struct SigningView: View {
                         }
                     }
                     .font(.footnote)
+                    Text("在 UDID.my 结果页点击“复制”后切回 iPadn，应用会自动读取新复制的 UDID 并填入；iOS 可能询问是否允许粘贴。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
 
                 Section("签名证书") {
@@ -543,7 +546,7 @@ struct SigningView: View {
                         }
                     }
                     .font(.footnote)
-                    Text("启动 iPadn 时会尝试从内置描述文件自动读取；如果没有唯一设备记录，可在此手动输入。")
+                    Text("启动 iPadn 时会尝试从内置描述文件自动读取；如果没有唯一设备记录，可在此手动输入。在 UDID.my 结果页点击“复制”后切回 iPadn，也会自动读取新复制的 UDID。iOS 可能询问是否允许粘贴。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
