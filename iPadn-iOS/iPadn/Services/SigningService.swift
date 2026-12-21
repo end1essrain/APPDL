@@ -246,18 +246,22 @@ enum SigningService {
                       isMachOFile(at: source) else {
                     throw SigningServiceError.invalidInjection
                 }
+                // Extensions resolve ../../Frameworks (or ../../) back to the
+                // containing app bundle, so all injected files live beside the
+                // main app executable rather than being duplicated inside each appex.
                 let destinationDirectory = useFrameworksDirectory
-                    ? bundleURL.appendingPathComponent("Frameworks", isDirectory: true)
-                    : bundleURL
+                    ? appURL.appendingPathComponent("Frameworks", isDirectory: true)
+                    : appURL
                 try FileManager.default.createDirectory(
                     at: destinationDirectory,
                     withIntermediateDirectories: true
                 )
                 let destination = destinationDirectory.appendingPathComponent(source.lastPathComponent)
-                guard !FileManager.default.fileExists(atPath: destination.path) else {
+                if !FileManager.default.fileExists(atPath: destination.path) {
+                    try FileManager.default.copyItem(at: source, to: destination)
+                } else if bundleURL == appURL {
                     throw SigningServiceError.injectionFailed
                 }
-                try FileManager.default.copyItem(at: source, to: destination)
 
                 let loadCommand: String
                 if useRPath {
