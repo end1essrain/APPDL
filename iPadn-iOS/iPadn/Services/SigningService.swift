@@ -767,11 +767,15 @@ enum SigningService {
         )
         let entitlementsURL = try prepareEntitlementsFile(
             options: options,
+            appURL: appURL,
             profileURL: profileURL,
+            teamIdentifier: certificate.teamIdentifier,
             workDirectory: work
         )
         if entitlementsURL != nil {
-            progress(options.mergeEntitlements ? "已合并描述文件与自定义授权…" : "已加载自定义授权文件…")
+            progress(options.appEntitlementsURL == nil
+                ? "已合并应用原有授权与证书授权…"
+                : "已加载自定义授权文件…")
         }
 
         progress("正在调用 Zsign 执行签名…")
@@ -956,24 +960,69 @@ enum SigningService {
 
     private static func prepareEntitlementsFile(
         options: SigningOptions,
+        appURL: URL,
         profileURL: URL,
+        teamIdentifier: String,
         workDirectory: URL
     ) throws -> URL? {
-        guard let customURL = options.appEntitlementsURL else { return nil }
-        let customData = try Data(contentsOf: customURL)
-        guard let customObject = try? PropertyListSerialization.propertyList(
-            from: customData, options: [], format: nil
-        ), let custom = customObject as? [String: Any] else {
-            throw SigningServiceError.invalidCertificate
+        // Feather treats an imported entitlements file as the explicit
+        // replacement. Its merge option is for merging the app binary's
+        // existing entitlements with the selected provisioning profile.
+        if let customURL = options.appEntitlementsURL {
+            let customData = try Data(contentsOf: customURL)
+            guard let object = try? PropertyListSerialization.propertyList(
+                from: customData, options: [], format: nil
+            ), object is [String: Any] else {
+                throw SigningServiceError.invalidCertificate
+            }
+            return customURL
         }
-        guard options.mergeEntitlements else { return customURL }
+
+        guard options.mergeEntitlements else { return nil }
+        let infoURL = appURL.appendingPathComponent("Info.plist")
+        guard let info = NSDictionary(contentsOf: infoURL),
+              let executableName = info["CFBundleExecutable"] as? String else {
+            throw SigningServiceError.invalidIPA
+        }
+        let executableURL = appURL.appendingPathComponent(executableName)
+        guard let appEntitlements = try embeddedEntitlements(from: executableURL) else {
+            // Match Feather: an app without an embedded entitlement blob can
+            // still be signed normally; there is simply nothing to merge.
+            return nil
+        }
 
         let profileData = try Data(contentsOf: profileURL)
         guard let profile = provisioningProfileDictionary(from: profileData) else {
             throw SigningServiceError.invalidCertificate
         }
         var merged = profile["Entitlements"] as? [String: Any] ?? [:]
-        for (key, value) in custom { merged[key] = value }
+        let bundleIdentifier = (info["CFBundleIdentifier"] as? String) ?? ""
+
+        if !bundleIdentifier.isEmpty {
+            merged = merged.mapValues { replaceEntitlementWildcards($0, bundleIdentifier: bundleIdentifier) }
+        }
+
+        if let keychainGroups = appEntitlements["keychain-access-groups"] as? [Any] {
+            let prefixPattern = try NSRegularExpression(pattern: "^[A-Z0-9]{10}\\.")
+            let validGroups = keychainGroups.compactMap { $0 as? String }.filter { value in
+                let range = NSRange(value.startIndex..<value.endIndex, in: value)
+                return prefixPattern.firstMatch(in: value, options: [], range: range) != nil
+            }
+            merged["keychain-access-groups"] = validGroups.map { value in
+                let suffix = String(value.dropFirst(min(11, value.count)))
+                return suffix.isEmpty ? teamIdentifier : "\\(teamIdentifier).\\(suffix)"
+            }
+        }
+
+        // Preserve the same exclusions Feather applies when merging app
+        // entitlements into a profile.
+        if let domains = appEntitlements["com.apple.developer.associated-domains"] {
+            _ = domains // Deliberately not copied; profile values remain authoritative.
+        }
+        if let appIdentifier = appEntitlements["application.identifier"] {
+            _ = appIdentifier
+        }
+
         let mergedData = try PropertyListSerialization.data(
             fromPropertyList: merged,
             format: .xml,
@@ -982,6 +1031,146 @@ enum SigningService {
         let output = workDirectory.appendingPathComponent("iPadn-Merged-Entitlements.plist")
         try mergedData.write(to: output, options: .atomic)
         return output
+    }
+
+    private static func replaceEntitlementWildcards(_ value: Any, bundleIdentifier: String) -> Any {
+        if let string = value as? String {
+            return string.replacingOccurrences(of: "*", with: bundleIdentifier)
+        }
+        if let array = value as? [Any] {
+            return array.map { replaceEntitlementWildcards($0, bundleIdentifier: bundleIdentifier) }
+        }
+        if let dictionary = value as? [String: Any] {
+            return dictionary.mapValues { replaceEntitlementWildcards($0, bundleIdentifier: bundleIdentifier) }
+        }
+        return value
+    }
+
+    private static func embeddedEntitlements(from executableURL: URL) throws -> [String: Any]? {
+        let data = try Data(contentsOf: executableURL, options: [.mappedIfSafe])
+        guard data.count >= 32 else { return nil }
+        let bytes = [UInt8](data)
+
+        func read32(_ offset: Int, littleEndian: Bool) -> UInt32? {
+            guard offset >= 0, offset + 4 <= bytes.count else { return nil }
+            let b0 = UInt32(bytes[offset])
+            let b1 = UInt32(bytes[offset + 1])
+            let b2 = UInt32(bytes[offset + 2])
+            let b3 = UInt32(bytes[offset + 3])
+            return littleEndian
+                ? b0 | (b1 << 8) | (b2 << 16) | (b3 << 24)
+                : (b0 << 24) | (b1 << 16) | (b2 << 8) | b3
+        }
+
+        func read64(_ offset: Int, littleEndian: Bool) -> UInt64? {
+            guard offset >= 0, offset + 8 <= bytes.count else { return nil }
+            var value: UInt64 = 0
+            for index in 0..<8 {
+                let sourceIndex = littleEndian ? index : 7 - index
+                value |= UInt64(bytes[offset + sourceIndex]) << UInt64(index * 8)
+            }
+            return value
+        }
+
+        var sliceOffset = 0
+        var sliceSize = bytes.count
+        var machoLittleEndian = true
+        let magic = Array(bytes.prefix(4))
+
+        if magic == [0xCA, 0xFE, 0xBA, 0xBE]
+            || magic == [0xBE, 0xBA, 0xFE, 0xCA]
+            || magic == [0xCA, 0xFE, 0xBA, 0xBF]
+            || magic == [0xBF, 0xBA, 0xFE, 0xCA] {
+            let fatLittleEndian = magic == [0xBE, 0xBA, 0xFE, 0xCA]
+                || magic == [0xBF, 0xBA, 0xFE, 0xCA]
+            let fat64 = magic == [0xCA, 0xFE, 0xBA, 0xBF]
+                || magic == [0xBF, 0xBA, 0xFE, 0xCA]
+            guard let count = read32(4, littleEndian: fatLittleEndian), count > 0 else { return nil }
+            let entrySize = fat64 ? 32 : 20
+            var selected: (offset: UInt64, size: UInt64)?
+            for index in 0..<min(Int(count), 64) {
+                let entry = 8 + index * entrySize
+                guard let cpuType = read32(entry, littleEndian: fatLittleEndian) else { return nil }
+                let offset: UInt64?
+                let size: UInt64?
+                if fat64 {
+                    offset = read64(entry + 8, littleEndian: fatLittleEndian)
+                    size = read64(entry + 16, littleEndian: fatLittleEndian)
+                } else {
+                    offset = read32(entry + 8, littleEndian: fatLittleEndian).map(UInt64.init)
+                    size = read32(entry + 12, littleEndian: fatLittleEndian).map(UInt64.init)
+                }
+                guard let offset, let size,
+                      offset <= UInt64(bytes.count),
+                      size <= UInt64(bytes.count) - offset else { return nil }
+                if selected == nil || cpuType == 0x0100000C {
+                    selected = (offset, size)
+                }
+                if cpuType == 0x0100000C { break }
+            }
+            guard let selected else { return nil }
+            sliceOffset = Int(selected.offset)
+            sliceSize = Int(selected.size)
+        } else if magic == [0xCF, 0xFA, 0xED, 0xFE] {
+            machoLittleEndian = true
+        } else if magic == [0xFE, 0xED, 0xFA, 0xCF] {
+            machoLittleEndian = false
+        } else {
+            return nil
+        }
+
+        guard sliceSize >= 32,
+              let commandCount = read32(sliceOffset + 16, littleEndian: machoLittleEndian),
+              let commandBytes = read32(sliceOffset + 20, littleEndian: machoLittleEndian) else { return nil }
+        let commandsStart = sliceOffset + 32
+        let sliceEnd = sliceOffset + sliceSize
+        guard commandsStart <= sliceEnd,
+              Int(commandBytes) <= sliceEnd - commandsStart else { return nil }
+
+        var cursor = commandsStart
+        var signature: (offset: UInt32, size: UInt32)?
+        for _ in 0..<min(Int(commandCount), 65536) {
+            guard cursor + 8 <= sliceEnd,
+                  let command = read32(cursor, littleEndian: machoLittleEndian),
+                  let commandSize = read32(cursor + 4, littleEndian: machoLittleEndian),
+                  commandSize >= 8,
+                  Int(commandSize) <= sliceEnd - cursor else { return nil }
+            if command == 0x1D, commandSize >= 16,
+               let dataOffset = read32(cursor + 8, littleEndian: machoLittleEndian),
+               let dataSize = read32(cursor + 12, littleEndian: machoLittleEndian) {
+                signature = (dataOffset, dataSize)
+                break
+            }
+            cursor += Int(commandSize)
+        }
+
+        guard let signature,
+              UInt64(signature.offset) <= UInt64(sliceSize),
+              UInt64(signature.size) <= UInt64(sliceSize) - UInt64(signature.offset) else { return nil }
+        let signatureStart = sliceOffset + Int(signature.offset)
+        let signatureEnd = signatureStart + Int(signature.size)
+        guard signatureStart + 12 <= signatureEnd,
+              read32(signatureStart, littleEndian: false) == 0xFADE0CC0,
+              let blobCount = read32(signatureStart + 8, littleEndian: false),
+              blobCount <= UInt32(max(0, (signatureEnd - signatureStart - 12) / 8)) else { return nil }
+
+        for index in 0..<Int(blobCount) {
+            let indexOffset = signatureStart + 12 + index * 8
+            guard let slot = read32(indexOffset, littleEndian: false),
+                  let blobOffset = read32(indexOffset + 4, littleEndian: false) else { return nil }
+            guard slot == 5 else { continue }
+            let blobStart = signatureStart + Int(blobOffset)
+            guard blobStart + 8 <= signatureEnd,
+                  let blobLength = read32(blobStart + 4, littleEndian: false),
+                  blobLength > 8,
+                  Int(blobLength) <= signatureEnd - blobStart else { return nil }
+            let plistData = Data(bytes[(blobStart + 8)..<(blobStart + Int(blobLength))])
+            guard let object = try? PropertyListSerialization.propertyList(
+                from: plistData, options: [], format: nil
+            ) as? [String: Any] else { return nil }
+            return object
+        }
+        return nil
     }
 
     private static func saveCertificates(_ certificates: [SigningCertificate]) throws {
