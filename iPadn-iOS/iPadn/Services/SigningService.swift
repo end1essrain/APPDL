@@ -189,9 +189,20 @@ enum SigningService {
         try? FileManager.default.removeItem(at: url)
     }
 
-    private static func injectDylibs(_ urls: [URL], into appURL: URL, includeExtensions: Bool) throws {
-        guard !urls.isEmpty else { return }
+    private static func injectDylibs(
+        _ urls: [URL],
+        into appURL: URL,
+        includeExtensions: Bool,
+        injectPath: String,
+        injectFolder: String,
+        removeLoadCommands: [String]
+    ) throws {
+        guard !urls.isEmpty || !removeLoadCommands.isEmpty else { return }
         let bundles = [appURL] + (includeExtensions ? extensionBundles(in: appURL) : [])
+        let useRPath = injectPath == "@rpath"
+        let normalizedFolder = (injectFolder == "/Frameworks/" && useRPath) ? "/" : injectFolder
+        let useFrameworksDirectory = normalizedFolder == "/Frameworks/"
+
         for bundleURL in bundles {
             let infoURL = bundleURL.appendingPathComponent("Info.plist")
             guard let info = NSDictionary(contentsOf: infoURL),
@@ -204,20 +215,46 @@ enum SigningService {
                 if bundleURL == appURL { throw SigningServiceError.invalidIPA }
                 continue
             }
-            let frameworks = bundleURL.appendingPathComponent("Frameworks", isDirectory: true)
-            try FileManager.default.createDirectory(at: frameworks, withIntermediateDirectories: true)
+
+            if !removeLoadCommands.isEmpty,
+               !Zsign.removeDylibs(appExecutable: executableURL.path, using: removeLoadCommands) {
+                throw SigningServiceError.injectionFailed
+            }
+
             for source in urls {
                 guard FileManager.default.fileExists(atPath: source.path),
                       isMachOFile(at: source) else {
                     throw SigningServiceError.invalidInjection
                 }
-                let destination = frameworks.appendingPathComponent(source.lastPathComponent)
-                if FileManager.default.fileExists(atPath: destination.path) {
+                let destinationDirectory = useFrameworksDirectory
+                    ? bundleURL.appendingPathComponent("Frameworks", isDirectory: true)
+                    : bundleURL
+                try FileManager.default.createDirectory(
+                    at: destinationDirectory,
+                    withIntermediateDirectories: true
+                )
+                let destination = destinationDirectory.appendingPathComponent(source.lastPathComponent)
+                guard !FileManager.default.fileExists(atPath: destination.path) else {
                     throw SigningServiceError.injectionFailed
                 }
                 try FileManager.default.copyItem(at: source, to: destination)
-                let loadCommand = "@executable_path/Frameworks/" + source.lastPathComponent
-                guard Zsign.injectDyLib(appExecutable: executableURL.path, with: loadCommand) else {
+
+                let loadCommand: String
+                if useRPath {
+                    loadCommand = "@rpath/" + source.lastPathComponent
+                } else if useFrameworksDirectory {
+                    loadCommand = bundleURL == appURL
+                        ? "@executable_path/Frameworks/" + source.lastPathComponent
+                        : "@executable_path/../../Frameworks/" + source.lastPathComponent
+                } else {
+                    loadCommand = bundleURL == appURL
+                        ? "@executable_path/" + source.lastPathComponent
+                        : "@executable_path/../../" + source.lastPathComponent
+                }
+                guard Zsign.injectDyLib(
+                    appExecutable: executableURL.path,
+                    with: loadCommand
+                ) else {
                     throw SigningServiceError.injectionFailed
                 }
             }
