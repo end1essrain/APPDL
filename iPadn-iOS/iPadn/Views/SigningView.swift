@@ -1387,6 +1387,10 @@ struct FeatherSigningOptionsView: View {
         Section {
             toggle("PPQ 保护", systemImage: "shield", value: \.ppqProtection)
             toggle("动态保护", systemImage: "shield.lefthalf.filled", value: \.dynamicProtection)
+                .disabled(true)
+            Text("动态保护目前没有可用的稳定实现，已禁用，避免开关显示开启却不生效。基础 PPQ 保护会将随机后缀加入应用标识符。")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
             HStack {
                 Text("随机标识后缀")
                 Spacer()
@@ -1431,10 +1435,13 @@ struct FeatherSigningOptionsView: View {
     private var signingTypeSection: some View {
         Section {
             Picker(selection: $options.signingOption) {
-                ForEach(FeatherSigningOptions.SigningOption.allCases, id: \.self) {
+                ForEach(FeatherSigningOptions.SigningOption.allCases.filter { $0 != .onlyModify }, id: \.self) {
                     Text($0.localizedDescription).tag($0)
                 }
             } label: { Label("签名类型", systemImage: "signature") }
+            Text("“仅修改”模式尚未实现，暂时不提供选择；当前仅保留完整签名流程。")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
         }
     }
 
@@ -1496,34 +1503,43 @@ struct FeatherSigningOptionsView: View {
     private var postSigningSection: some View {
         Section {
             toggle("签名后安装", systemImage: "arrow.down.circle", value: \.post_installAppAfterSigned)
-            toggle("签名后删除", systemImage: "trash", value: \.post_deleteAppAfterSigned)
+            toggle("签名后删除源 IPA", systemImage: "trash", value: \.post_deleteAppAfterSigned)
         } header: {
             Text("签名后配置")
         } footer: {
-            Text("签名后删除导入的应用以节省空间。")
+            Text("签名后安装会自动打开 iPadn 安装流程。删除选项仅删除 iPadn 自己管理目录中的源 IPA；外部文件和 iCloud 文件会保留，避免误删。")
         }
     }
 
     private var entitlementsSection: some View {
         Section {
             toggle("合并授权 Entitlements", systemImage: "doc.plaintext", value: \.mergeEntitlements)
-                .disabled(options.appEntitlementsFile != nil)
+                .disabled(options.appEntitlementsFile == nil)
+            if options.appEntitlementsFile == nil {
+                Text("请先在“自定义 → 应用组件 → 授权”中导入 entitlements 文件。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
         } footer: {
-            Text("此选项将自定义授权与正在签名的应用内嵌授权合并。")
+            Text("启用后会将自定义授权合并到证书描述文件的授权集合中；关闭时则直接使用自定义授权文件。")
         }
     }
 
     private var experimentalSection: some View {
         Section {
             toggle("使用 ElleKit 替换 Substrate", systemImage: "pencil", value: \.experiment_replaceSubstrateWithEllekit)
+                .disabled(true)
             toggle("停用 Liquid Glass", systemImage: "18.circle", value: \.experiment_disableLiquidGlass)
                 .disabled(options.experiment_supportLiquidGlass)
             toggle("启用 Liquid Glass", systemImage: "26.circle", value: \.experiment_supportLiquidGlass)
                 .disabled(options.experiment_disableLiquidGlass)
+            Text("ElleKit 二进制尚未集成到 iPadn，暂时禁用此项。Liquid Glass 选项会修改 Info.plist 中的 UIDesignRequiresCompatibility。")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
         } header: {
             Text("实验性")
         } footer: {
-            Text("此选项强制应用启用 iOS 26 Liquid Glass。由于使用的框架不同，此选项不一定对所有应用有效。")
+            Text("Liquid Glass 设置属于实验性兼容标记，不保证应用自身实现或系统版本一定支持。")
         }
     }
 
