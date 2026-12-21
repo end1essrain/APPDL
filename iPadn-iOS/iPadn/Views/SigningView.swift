@@ -127,6 +127,8 @@ struct SigningView: View {
     @State private var certificatePassword = ""
     @State private var showingAddCertificateSheet = false
     @State private var isFetchingRemoteCertificate = false
+    @State private var showingRemoteCertificateChoices = false
+    @State private var pendingRemoteCertificates: [String: [String: Any]] = [:]
     @State private var importingIPA = false
     @AppStorage("signing.selectedIPAPath") private var selectedIPAPath = ""
     @State private var selectedApp: SigningAppInfo?
@@ -644,6 +646,29 @@ struct SigningView: View {
         } message: {
             Text(errorMessage ?? "")
         }
+        .confirmationDialog(
+            "检测到两个账号均有可用证书",
+            isPresented: $showingRemoteCertificateChoices,
+            titleVisibility: .visible
+        ) {
+            Button("下载账号一") {
+                Task { await importRemoteCertificate(accountName: "账号一") }
+            }
+            Button("下载账号二") {
+                Task { await importRemoteCertificate(accountName: "账号二") }
+            }
+            Button("两个都下载") {
+                Task {
+                    await importRemoteCertificate(accountName: "账号一")
+                    await importRemoteCertificate(accountName: "账号二")
+                }
+            }
+            Button("取消", role: .cancel) {
+                pendingRemoteCertificates.removeAll()
+            }
+        } message: {
+            Text("请选择要导入的证书。两个账号的证书相互独立。")
+        }
         .sheet(isPresented: $showingRenameCertificate) {
             NavigationStack {
                 Form {
@@ -986,60 +1011,115 @@ struct SigningView: View {
                 ?? Int(result["code"] as? String ?? "") ?? Int.min
             let message = (result["msg"] as? String)
                 ?? (result["message"] as? String)
-                ?? ((result["data"] as? [String: Any])?["error"] as? String)
-                ?? "远程获取失败，服务器未提供错误信息。"
-            guard (200..<300).contains(http.statusCode), code == 1 else {
-                throw NSError(domain: "RemoteCertificate", code: code, userInfo: [
+                ?? "远程检查失败，服务器未提供错误信息。"
+            guard (200..<300).contains(http.statusCode) else {
+                throw NSError(domain: "RemoteCertificate", code: http.statusCode, userInfo: [
                     NSLocalizedDescriptionKey: message
                 ])
             }
+
             guard let payload = result["data"] as? [String: Any],
-                  let p12Text = payload["p12"] as? String,
-                  let profileText = payload["mobileprovision"] as? String,
-                  let p12Data = Data(base64Encoded: p12Text, options: [.ignoreUnknownCharacters]),
-                  let profileData = Data(base64Encoded: profileText, options: [.ignoreUnknownCharacters]),
-                  !p12Data.isEmpty, !profileData.isEmpty else {
+                  let accountResults = payload["accounts"] as? [[String: Any]] else {
                 throw NSError(domain: "RemoteCertificate", code: 13, userInfo: [
-                    NSLocalizedDescriptionKey: "接口未返回完整证书：缺少 P12 或描述文件。"
-                ])
-            }
-            if let state = payload["state"] as? Bool, !state {
-                throw NSError(domain: "RemoteCertificate", code: 14, userInfo: [
-                    NSLocalizedDescriptionKey: "该证书当前不可用，未导入本地证书库。"
-                ])
-            }
-            if let status = payload["status"] as? String, status != "normal" {
-                throw NSError(domain: "RemoteCertificate", code: 15, userInfo: [
-                    NSLocalizedDescriptionKey: "证书状态为 \(status)，暂不能导入。"
+                    NSLocalizedDescriptionKey: message == "远程检查失败，服务器未提供错误信息。"
+                        ? "服务器未返回双账号检查结果，请检查 Cloudflare Worker。"
+                        : message
                 ])
             }
 
-            let password = payload["p12_password"] as? String ?? "1"
-            let name = ((payload["name"] as? String)?
-                .trimmingCharacters(in: .whitespacesAndNewlines))
-                .flatMap { $0.isEmpty ? nil : $0 } ?? "远程证书"
-            let temporaryDirectory = FileManager.default.temporaryDirectory
-                .appendingPathComponent("iPadn-RemoteCert-\(UUID().uuidString)", isDirectory: true)
+            var available: [String: [String: Any]] = [:]
+            var failures: [String] = []
+            for accountResult in accountResults {
+                let accountName = (accountResult["account"] as? String)?
+                    .trimmingCharacters(in: .whitespacesAndNewlines) ?? "未知账号"
+                let isAvailable = accountResult["available"] as? Bool ?? false
+                guard isAvailable else {
+                    let reason = (accountResult["message"] as? String)?
+                        .trimmingCharacters(in: .whitespacesAndNewlines)
+                    failures.append("\(accountName)：\(reason?.isEmpty == false ? reason! : "暂无可用证书")")
+                    continue
+                }
+
+                guard let certificate = accountResult["certificate"] as? [String: Any],
+                      let p12Text = certificate["p12"] as? String,
+                      let profileText = certificate["mobileprovision"] as? String,
+                      let p12Data = Data(base64Encoded: p12Text, options: [.ignoreUnknownCharacters]),
+                      let profileData = Data(base64Encoded: profileText, options: [.ignoreUnknownCharacters]),
+                      !p12Data.isEmpty, !profileData.isEmpty else {
+                    failures.append("\(accountName)：服务器标记证书可用，但 P12 或描述文件缺失/无效")
+                    continue
+                }
+                available[accountName] = certificate
+            }
+
+            guard code == 1, !available.isEmpty else {
+                errorMessage = failures.isEmpty
+                    ? (message == "远程检查失败，服务器未提供错误信息。"
+                        ? "账号一和账号二均没有可用证书。"
+                        : message)
+                    : failures.joined(separator: "\n")
+                return
+            }
+
+            pendingRemoteCertificates = available
+            if available.count == 1 {
+                let accountName = available.keys.sorted().first!
+                await importRemoteCertificate(accountName: accountName)
+            } else {
+                showingRemoteCertificateChoices = true
+            }
+        } catch {
+            errorMessage = "远程获取失败：\(error.localizedDescription)"
+        }
+    }
+
+    @MainActor
+    private func importRemoteCertificate(accountName: String) async {
+        guard let payload = pendingRemoteCertificates[accountName],
+              let p12Text = payload["p12"] as? String,
+              let profileText = payload["mobileprovision"] as? String,
+              let p12Data = Data(base64Encoded: p12Text, options: [.ignoreUnknownCharacters]),
+              let profileData = Data(base64Encoded: profileText, options: [.ignoreUnknownCharacters]),
+              !p12Data.isEmpty, !profileData.isEmpty else {
+            errorMessage = "\(accountName)证书数据不完整，无法导入。"
+            return
+        }
+
+        let password = (payload["p12_password"] as? String) ?? "1"
+        let certificateName = ((payload["name"] as? String)?
+            .trimmingCharacters(in: .whitespacesAndNewlines))
+            .flatMap { $0.isEmpty ? nil : $0 } ?? "\(accountName)远程证书"
+        let safeName = certificateName
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: ":", with: "_")
+        let temporaryDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("iPadn-RemoteCert-\(UUID().uuidString)", isDirectory: true)
+
+        do {
             try FileManager.default.createDirectory(at: temporaryDirectory, withIntermediateDirectories: true)
             defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
-            let p12URL = temporaryDirectory.appendingPathComponent(name + ".p12")
-            let profileURL = temporaryDirectory.appendingPathComponent(name + ".mobileprovision")
+            let p12URL = temporaryDirectory.appendingPathComponent(safeName + ".p12")
+            let profileURL = temporaryDirectory.appendingPathComponent(safeName + ".mobileprovision")
             try p12Data.write(to: p12URL, options: .atomic)
             try profileData.write(to: profileURL, options: .atomic)
+
             let imported = try SigningService.importCertificate(
                 p12URL: p12URL,
                 profileURL: profileURL,
                 password: password
             )
-            if imported.name != name {
-                try SigningService.renameCertificate(imported, to: name)
+            if imported.name != certificateName {
+                try SigningService.renameCertificate(imported, to: certificateName)
             }
             reloadCertificates()
-            selectedCertificateID = imported.id
-            certificatePassword = password
-            errorMessage = "远程证书和描述文件已成功导入。\nUDID：\(udid)"
+            if selectedCertificateID == nil || certificates.count == 1 {
+                selectedCertificateID = imported.id
+                certificatePassword = password
+            }
+            pendingRemoteCertificates.removeValue(forKey: accountName)
+            errorMessage = "\(accountName)证书和描述文件已成功导入。\nUDID：\(deviceUDID)"
         } catch {
-            errorMessage = "远程获取失败：\(error.localizedDescription)"
+            errorMessage = "\(accountName)证书导入失败：\(error.localizedDescription)"
         }
     }
 }
