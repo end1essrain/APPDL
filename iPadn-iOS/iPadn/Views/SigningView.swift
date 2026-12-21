@@ -304,45 +304,47 @@ struct SigningView: View {
                         }
                     }
     
-                    Button {
-                        showingAddCertificateSheet = true
-                    } label: {
-                        Text("导入证书")
-                            .font(.headline)
-                            .foregroundStyle(.white)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 12)
-                            .background(Color.green, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.horizontal, 16)
-                    .accessibilityIdentifier("signing.importCertificate")
-
-                    Button {
-                        Task { await fetchRemoteCertificate() }
-                    } label: {
-                        ZStack {
-                            Text(isFetchingRemoteCertificate ? "正在获取证书…" : "远程获取证书")
+                    HStack {
+                        Spacer(minLength: 0)
+                        Button {
+                            showingAddCertificateSheet = true
+                        } label: {
+                            Text("导入证书")
                                 .font(.headline)
-                                .frame(maxWidth: .infinity)
-                            HStack {
-                                Spacer()
+                                .foregroundStyle(.white)
+                                .fixedSize()
+                                .padding(.horizontal, 28)
+                                .padding(.vertical, 10)
+                                .background(Color.green, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("signing.importCertificate")
+                        Spacer(minLength: 0)
+                    }
+
+                    HStack {
+                        Spacer(minLength: 0)
+                        Button {
+                            Task { await fetchRemoteCertificate() }
+                        } label: {
+                            HStack(spacing: 8) {
+                                Text(isFetchingRemoteCertificate ? "正在获取证书…" : "远程获取证书")
+                                    .font(.headline)
+                                    .fixedSize()
                                 if isFetchingRemoteCertificate {
                                     ProgressView().tint(.white)
                                 }
                             }
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 28)
+                            .padding(.vertical, 10)
+                            .background(Color.blue, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                        .padding(.horizontal, 14)
-                        .background(Color.blue, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .buttonStyle(.plain)
+                        .disabled(isFetchingRemoteCertificate)
+                        .accessibilityIdentifier("signing.remoteCertificate")
+                        Spacer(minLength: 0)
                     }
-                    .buttonStyle(.plain)
-                    .padding(.horizontal, 16)
-                    .disabled(isFetchingRemoteCertificate)
-                    .accessibilityIdentifier("signing.remoteCertificate")
                 } header: {
                     Text("签名证书")
                 } footer: {
