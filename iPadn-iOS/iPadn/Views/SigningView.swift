@@ -1548,7 +1548,7 @@ struct FeatherSigningOptionsView: View {
         Section {
             toggle("强制本地化标题", systemImage: "character.bubble", value: \.changeLanguageFilesForCustomDisplayName)
         } footer: {
-            Text("在默认情况下，应用的本地化标题保持不变。此选项将取消这一限制。")
+            Text("需要先在“应用信息”中填写自定义名称。启用后会将该名称同步写入主应用各语言目录的 InfoPlist.strings。")
         }
     }
 
