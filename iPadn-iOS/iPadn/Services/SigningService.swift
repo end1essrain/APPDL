@@ -625,7 +625,22 @@ enum SigningService {
             try applyAppIcon(appIconData, to: appURL)
         }
         if !injectionURLs.isEmpty { progress("正在注入 \(injectionURLs.count) 个动态库…") }
-        try injectDylibs(injectionURLs, into: appURL, includeExtensions: injectIntoExtensions)
+        try injectDylibs(
+            injectionURLs,
+            into: appURL,
+            includeExtensions: injectIntoExtensions,
+            injectPath: options.injectPath,
+            injectFolder: options.injectFolder,
+            removeLoadCommands: options.disInjectionFiles
+        )
+        let entitlementsURL = try prepareEntitlementsFile(
+            options: options,
+            profileURL: profileURL,
+            workDirectory: work
+        )
+        if entitlementsURL != nil {
+            progress(options.mergeEntitlements ? "已合并描述文件与自定义授权…" : "已加载自定义授权文件…")
+        }
 
         progress("正在调用 Zsign 执行签名…")
         var completionSucceeded: Bool?
@@ -634,9 +649,11 @@ enum SigningService {
             provisionPath: profileURL.path,
             p12Path: p12URL.path,
             p12Password: password,
+            entitlementsPath: entitlementsURL?.path ?? "",
             customIdentifier: customIdentifier,
             customName: customName,
             customVersion: customVersion,
+            removeProvision: options.removeProvisioning,
             completion: { success in completionSucceeded = success }
         )
         guard accepted, completionSucceeded == true else {
