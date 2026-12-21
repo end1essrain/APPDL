@@ -146,7 +146,6 @@ struct SigningView: View {
     @State private var showingRenameCertificate = false
     @State private var renamingCertificateID: String?
     @State private var certificateNewName = ""
-    @State private var injectionURLs = SigningService.loadInjections()
     @State private var importingDylibs = false
     @State private var appIconData: Data?
     @State private var originalAppIconURL: URL?
@@ -441,13 +440,11 @@ struct SigningView: View {
                         SigningCustomOptionsView(
                             ipaURL: selectedIPAURL,
                             options: $temporarySigningOptions,
-                            injectionURLs: injectionURLs,
+                            injectionURLs: temporarySigningOptions.injectionFiles,
                             onImportDylibs: { importingDylibs = true },
                             onRemoveDylib: { url in
                                 SigningService.removeInjection(url)
                                 temporarySigningOptions.injectionFiles.removeAll { $0 == url }
-                                FeatherSigningOptionsManager.shared.options.injectionFiles.removeAll { $0 == url }
-                                injectionURLs = SigningService.loadInjections()
                             }
                         )
                     } label: {
@@ -548,42 +545,7 @@ struct SigningView: View {
                         Label("签名默认配置", systemImage: "slider.horizontal.3")
                     }
 
-                Section("Tweak / Dylib 注入") {
-                    Toggle("同时注入到 App 扩展", isOn: Binding(
-                        get: { FeatherSigningOptionsManager.shared.options.injectIntoExtensions },
-                        set: { FeatherSigningOptionsManager.shared.options.injectIntoExtensions = $0 }
-                    ))
-                    if injectionURLs.isEmpty {
-                        Text("尚未添加动态库。导入兼容当前设备架构的 .dylib 后，签名时会自动注入并重新签名。")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    } else {
-                        ForEach(injectionURLs, id: \.absoluteString) { url in
-                            HStack(spacing: 10) {
-                                Image(systemName: "puzzlepiece.extension")
-                                    .foregroundStyle(.secondary)
-                                Text(url.lastPathComponent)
-                                    .lineLimit(1)
-                                Spacer()
-                                Button(role: .destructive) {
-                                    SigningService.removeInjection(url)
-                                    temporarySigningOptions.injectionFiles.removeAll { $0 == url }
-                                    FeatherSigningOptionsManager.shared.options.injectionFiles.removeAll { $0 == url }
-                                    injectionURLs = SigningService.loadInjections()
-                                } label: {
-                                    Image(systemName: "trash")
-                                }
-                                .buttonStyle(.borderless)
-                            }
-                        }
-                    }
-                    Button {
-                        importingDylibs = true
-                    } label: {
-                        Label("导入 Dylib", systemImage: "plus.circle")
-                    }
-                    .disabled(isSigning)
-                }
+
     
                 Section("高级签名配置") {
                     Toggle("文件共享 / 文档浏览", isOn: Binding(
@@ -718,10 +680,13 @@ struct SigningView: View {
                 selectedCertificateID = persistedCertificateID
             }
             reloadCertificates()
-            injectionURLs = SigningService.loadInjections()
-            if selectedApp == nil, let selectedIPAURL {
-                selectedApp = try? SigningIPAInspector.inspect(selectedIPAURL)
-                loadOriginalAppIcon(from: selectedIPAURL)
+            if selectedApp == nil {
+                temporarySigningOptions = FeatherSigningOptionsManager.shared.options
+                temporarySigningOptions.injectionFiles = []
+                if let selectedIPAURL {
+                    selectedApp = try? SigningIPAInspector.inspect(selectedIPAURL)
+                    loadOriginalAppIcon(from: selectedIPAURL)
+                }
             }
         }
         .onChange(of: selectedAppIconPhoto) { item in
@@ -754,6 +719,7 @@ struct SigningView: View {
             selectedApp = app
             loadOriginalAppIcon(from: url)
             temporarySigningOptions = FeatherSigningOptionsManager.shared.options
+            temporarySigningOptions.injectionFiles = []
             appIconData = nil
             signedIPAURL = nil
             signedApp = nil
@@ -800,9 +766,11 @@ struct SigningView: View {
         case .success(let urls):
             do {
                 for url in urls {
-                    _ = try SigningService.importDylib(from: url)
+                    let stored = try SigningService.importDylib(from: url)
+                    if !temporarySigningOptions.injectionFiles.contains(stored) {
+                        temporarySigningOptions.injectionFiles.append(stored)
+                    }
                 }
-                injectionURLs = SigningService.loadInjections()
             } catch {
                 errorMessage = error.localizedDescription
             }
@@ -824,6 +792,7 @@ struct SigningView: View {
                 selectedApp = app
                 loadOriginalAppIcon(from: url)
                 temporarySigningOptions = FeatherSigningOptionsManager.shared.options
+                temporarySigningOptions.injectionFiles = []
                 appIconData = nil
                     signedIPAURL = nil
                 signedApp = nil
@@ -847,7 +816,7 @@ struct SigningView: View {
         featherDefaults.experiment_replaceSubstrateWithEllekit = false
         if hadUnsupportedOnlyModify { featherDefaults.signingOption = .default }
         temporarySigningOptions = featherDefaults
-        let dylibsToInject = Array(Set(injectionURLs + featherDefaults.injectionFiles))
+        let dylibsToInject = featherDefaults.injectionFiles
         let iconDataToApply = appIconData
         let filesToRemove = featherDefaults.removeFiles
         var effectiveBundleID = bundleID
