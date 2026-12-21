@@ -387,16 +387,7 @@ enum SigningService {
             profileURL: profileURL,
             password: password
         )
-        let profileObject: Any
-        if let direct = try? PropertyListSerialization.propertyList(from: profileData, options: [], format: nil) {
-            profileObject = direct
-        } else if let xmlRange = profileData.range(of: Data("<?xml".utf8)) {
-            let xmlData = profileData.subdata(in: xmlRange.lowerBound..<profileData.endIndex)
-            profileObject = try PropertyListSerialization.propertyList(from: xmlData, options: [], format: nil)
-        } else {
-            throw SigningServiceError.invalidCertificate
-        }
-        guard let profile = profileObject as? [String: Any],
+        guard let profile = provisioningProfileDictionary(from: profileData),
               let expiration = profile["ExpirationDate"] as? Date,
               let team = (profile["TeamIdentifier"] as? [String])?.first,
               let uuid = profile["UUID"] as? String,
