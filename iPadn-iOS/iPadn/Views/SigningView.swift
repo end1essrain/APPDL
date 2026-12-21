@@ -969,7 +969,7 @@ struct SigningView: View {
         let enteredUDID = deviceUDID.trimmingCharacters(in: .whitespacesAndNewlines)
         let udid = enteredUDID.isEmpty ? (SigningService.embeddedDeviceUDID() ?? "") : enteredUDID
         guard SigningService.isValidDeviceUDID(udid) else {
-            errorMessage = "没有可用的有效设备 UDID。请在签名页面或配置页面手动输入，或使用“获取 UDID”后再试。"
+            errorMessage = "没有可用的有效设备 UDID。请在总配置页面手动输入，或点击“获取 UDID”后再粘贴。"
             return
         }
         deviceUDID = udid.uppercased()
