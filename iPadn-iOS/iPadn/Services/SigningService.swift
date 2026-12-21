@@ -471,6 +471,37 @@ enum SigningService {
             || value.range(of: "^[0-9A-F]{40}$", options: .regularExpression) != nil
     }
 
+    /// Opens UDID.my and records the clipboard generation before leaving iPadn.
+    /// The site exposes a Copy action but no documented app callback URL.
+    @MainActor
+    static func openUDIDLookup() {
+        UserDefaults.standard.set(
+            UIPasteboard.general.changeCount,
+            forKey: "signing.udidClipboardBaseline"
+        )
+        UserDefaults.standard.set(true, forKey: "signing.awaitingUDIDClipboard")
+        guard let url = URL(string: "https://udid.my") else { return }
+        UIApplication.shared.open(url)
+    }
+
+    /// On return from UDID.my, accept only a newly copied, valid UDID.
+    /// This is opt-in (only after tapping "获取 UDID") and never replaces an
+    /// unchanged clipboard value or an invalid/manual value.
+    @MainActor
+    static func captureUDIDFromClipboardIfAvailable() -> String? {
+        let defaults = UserDefaults.standard
+        guard defaults.bool(forKey: "signing.awaitingUDIDClipboard") else { return nil }
+        defaults.removeObject(forKey: "signing.awaitingUDIDClipboard")
+        let baseline = defaults.integer(forKey: "signing.udidClipboardBaseline")
+        defaults.removeObject(forKey: "signing.udidClipboardBaseline")
+        guard UIPasteboard.general.changeCount > baseline,
+              let raw = UIPasteboard.general.string else { return nil }
+        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard isValidDeviceUDID(value) else { return nil }
+        defaults.set(value, forKey: "signing.deviceUDID")
+        return value
+    }
+
     private static func provisioningProfileDictionary(from data: Data) -> [String: Any]? {
         if let object = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil),
            let profile = object as? [String: Any] {
