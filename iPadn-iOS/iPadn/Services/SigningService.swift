@@ -57,7 +57,6 @@ struct SigningOptions: Sendable {
     var disInjectionFiles: [String] = []
     var appEntitlementsURL: URL? = nil
     var mergeEntitlements = false
-    var ppqSuffix: String? = nil
     var identifierReplacements: [String: String] = [:]
     var displayNameReplacements: [String: String] = [:]
     var localizedDisplayName: String? = nil
