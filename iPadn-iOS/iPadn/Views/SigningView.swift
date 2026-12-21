@@ -1066,8 +1066,10 @@ struct SigningHomeView: View {
                 switch selectedCategory {
                 case 0:
                     SigningLibraryView(mode: .unsigned) { _ in }
+                        .id(SigningLibraryMode.unsigned)
                 case 1:
                     SigningLibraryView(mode: .signed) { _ in }
+                        .id(SigningLibraryMode.signed)
                 default:
                     SigningConfigurationHomeView()
                 }
@@ -1645,20 +1647,31 @@ struct SigningConfigurationHomeView: View {
                     .font(.system(.footnote, design: .monospaced))
                     .textInputAutocapitalization(.characters)
                     .autocorrectionDisabled()
-                HStack(spacing: 12) {
-                    Button("获取 UDID") {
+                HStack(spacing: 14) {
+                    Button {
                         SigningService.openUDIDLookup()
+                    } label: {
+                        Label("获取 UDID", systemImage: "safari")
+                            .frame(minWidth: 112)
                     }
-                    Button("粘贴") {
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.capsule)
+
+                    Button {
                         let value = (UIPasteboard.general.string ?? "")
                             .trimmingCharacters(in: .whitespacesAndNewlines)
                         if SigningService.isValidDeviceUDID(value) {
                             deviceUDID = value.uppercased()
                         }
+                    } label: {
+                        Label("粘贴", systemImage: "doc.on.clipboard")
+                            .frame(minWidth: 88)
                     }
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
                 }
                 .font(.footnote)
-                Text("在 UDID.my 页面复制设备 UDID 后，返回这里点击“粘贴”即可。")
+                Text("在页面复制设备 UDID 后，返回这里点击“粘贴”即可。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -1740,11 +1753,10 @@ private struct SigningCustomOptionsView: View {
                     )
                 } label: {
                     HStack {
-                        Spacer(minLength: 0)
                         Label("当前 Dylib", systemImage: "curlybraces")
                         Spacer(minLength: 0)
                     }
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
             Section("应用组件") {
