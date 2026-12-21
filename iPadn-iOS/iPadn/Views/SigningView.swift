@@ -882,7 +882,7 @@ struct SigningView: View {
             injectFolder: featherDefaults.injectFolder.rawValue,
             disInjectionFiles: featherDefaults.disInjectionFiles,
             appEntitlementsURL: featherDefaults.appEntitlementsFile,
-            mergeEntitlements: featherDefaults.mergeEntitlements && featherDefaults.appEntitlementsFile != nil,
+            mergeEntitlements: featherDefaults.mergeEntitlements,
             identifierReplacements: featherDefaults.identifiers,
             displayNameReplacements: featherDefaults.displayNames,
             localizedDisplayName: effectiveAppName,
@@ -1531,19 +1531,18 @@ struct FeatherSigningOptionsView: View {
 
     private var entitlementsSection: some View {
         Section {
-            if options.appEntitlementsFile != nil {
-                toggle("合并授权 Entitlements", systemImage: "doc.plaintext", value: \.mergeEntitlements)
+            toggle("合并应用原有 Entitlements", systemImage: "doc.plaintext", value: \.mergeEntitlements)
+                .disabled(options.appEntitlementsFile != nil)
+            if let file = options.appEntitlementsFile {
+                Label("自定义授权文件：\\(file.lastPathComponent)", systemImage: "doc.badge.checkmark")
+                    .font(.footnote)
             } else {
-                Label("合并授权（请先导入文件）", systemImage: "doc.plaintext")
-                    .foregroundStyle(.secondary)
-            }
-            if options.appEntitlementsFile == nil {
-                Text("请先在“自定义 → 应用组件 → 授权”中导入 entitlements 文件。")
+                Text("未指定自定义授权文件时，开启后会读取应用主程序中已有的授权，并与证书描述文件合并。")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
         } footer: {
-            Text("启用后会将自定义授权合并到证书描述文件的授权集合中；关闭时则直接使用自定义授权文件。")
+            Text("导入自定义授权文件时将直接使用该文件；合并模式仅在未指定自定义授权文件时生效。")
         }
     }
 
