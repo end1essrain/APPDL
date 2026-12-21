@@ -316,6 +316,7 @@ struct SigningView: View {
                             .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
                     .buttonStyle(.plain)
+                    .padding(.horizontal, 16)
                     .accessibilityIdentifier("signing.importCertificate")
 
                     Button {
@@ -339,6 +340,7 @@ struct SigningView: View {
                         .background(Color.blue, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
                     .buttonStyle(.plain)
+                    .padding(.horizontal, 16)
                     .disabled(isFetchingRemoteCertificate)
                     .accessibilityIdentifier("signing.remoteCertificate")
                 } header: {
@@ -644,10 +646,10 @@ struct SigningView: View {
             isPresented: $showingRemoteCertificateChoices,
             titleVisibility: .visible
         ) {
-            Button("账号1") {
+            Button("账号一") {
                 Task { await importRemoteCertificate(accountName: "账号一") }
             }
-            Button("账号2") {
+            Button("账号二") {
                 Task { await importRemoteCertificate(accountName: "账号二") }
             }
             Button("全部导入") {
@@ -1453,17 +1455,18 @@ struct FeatherSigningOptionsView: View {
     private var protectionSection: some View {
         Section {
             toggle("PPQ 保护", systemImage: "shield", value: \.ppqProtection)
-            HStack {
-                Text("随机标识后缀")
-                Spacer()
-                Text(options.ppqString).foregroundStyle(.secondary)
+            HStack(spacing: 8) {
                 Button {
                     randomStringDraft = options.ppqString
                     showingRandomString = true
                 } label: {
                     Image(systemName: "pencil")
                 }
+                .buttonStyle(.plain)
                 .accessibilityLabel("编辑随机标识后缀")
+                Text("随机标识后缀")
+                Spacer()
+                Text(options.ppqString).foregroundStyle(.secondary)
             }
             NavigationLink {
                 FeatherReplacementRulesView(title: "标识符替换规则", values: $options.identifiers)
@@ -1757,7 +1760,7 @@ struct SigningConfigurationHomeView: View {
                     .buttonStyle(.bordered)
                     .buttonBorderShape(.capsule)
                 }
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 Text("在页面复制设备 UDID 后，返回这里点击“粘贴”即可。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
