@@ -1352,7 +1352,6 @@ extension FeatherLocalizedDescribable where Self: RawRepresentable, RawValue == 
 struct FeatherSigningOptionsView: View {
     @Binding private var options: FeatherSigningOptions
     private let temporaryOptions: FeatherSigningOptions?
-    @State private var importingDylibs = false
     @State private var showingRandomString = false
     @State private var randomStringDraft = ""
 
@@ -1454,22 +1453,6 @@ struct FeatherSigningOptionsView: View {
             } label: {
                 Label("移除已有 Dylib 加载路径", systemImage: "minus.circle")
             }
-            if options.injectionFiles.isEmpty {
-                Text("未选择文件。").font(.footnote).foregroundStyle(.secondary)
-            } else {
-                ForEach(options.injectionFiles, id: \.absoluteString) { url in
-                    Text(url.lastPathComponent)
-                        .swipeActions {
-                            Button(role: .destructive) {
-                                SigningService.removeInjection(url)
-                                options.injectionFiles.removeAll { $0 == url }
-                            } label: { Label("Delete", systemImage: "trash") }
-                        }
-                }
-            }
-            Button { importingDylibs = true } label: {
-                Label("添加 Dylib", systemImage: "plus")
-            }
         }
     }
 
@@ -1561,18 +1544,6 @@ struct FeatherSigningOptionsView: View {
             if options.dynamicProtection { options.dynamicProtection = false }
             if options.experiment_replaceSubstrateWithEllekit {
                 options.experiment_replaceSubstrateWithEllekit = false
-            }
-        }
-        .fileImporter(
-            isPresented: $importingDylibs,
-            allowedContentTypes: [UTType(filenameExtension: "dylib") ?? .data],
-            allowsMultipleSelection: true
-        ) { result in
-            guard case .success(let urls) = result else { return }
-            for url in urls {
-                if let stored = try? SigningService.importDylib(from: url), !options.injectionFiles.contains(stored) {
-                    options.injectionFiles.append(stored)
-                }
             }
         }
         .alert("随机标识后缀", isPresented: $showingRandomString) {
