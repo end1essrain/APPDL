@@ -1647,12 +1647,17 @@ struct SigningConfigurationHomeView: View {
                     .font(.system(.footnote, design: .monospaced))
                     .textInputAutocapitalization(.characters)
                     .autocorrectionDisabled()
-                HStack(spacing: 14) {
+                HStack(spacing: 10) {
                     Button {
                         SigningService.openUDIDLookup()
                     } label: {
-                        Label("获取 UDID", systemImage: "safari")
-                            .frame(minWidth: 112)
+                        HStack(spacing: 6) {
+                            Image(systemName: "safari")
+                            Text("获取 UDID").lineLimit(1)
+                        }
+                        .font(.footnote.weight(.medium))
+                        .frame(maxWidth: .infinity, minHeight: 36)
+                        .contentShape(Capsule())
                     }
                     .buttonStyle(.borderedProminent)
                     .buttonBorderShape(.capsule)
@@ -1664,13 +1669,18 @@ struct SigningConfigurationHomeView: View {
                             deviceUDID = value.uppercased()
                         }
                     } label: {
-                        Label("粘贴", systemImage: "doc.on.clipboard")
-                            .frame(minWidth: 88)
+                        HStack(spacing: 6) {
+                            Image(systemName: "doc.on.clipboard")
+                            Text("粘贴").lineLimit(1)
+                        }
+                        .font(.footnote.weight(.medium))
+                        .frame(maxWidth: .infinity, minHeight: 36)
+                        .contentShape(Capsule())
                     }
                     .buttonStyle(.bordered)
                     .buttonBorderShape(.capsule)
                 }
-                .font(.footnote)
+                .frame(maxWidth: .infinity)
                 Text("在页面复制设备 UDID 后，返回这里点击“粘贴”即可。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
