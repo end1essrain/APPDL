@@ -454,8 +454,12 @@ enum SigningService {
     /// profile does not tell us which one is currently running this app.
     static func embeddedDeviceUDID() -> String? {
         let profileURL = Bundle.main.bundleURL.appendingPathComponent("embedded.mobileprovision")
-        guard let data = try? Data(contentsOf: profileURL),
-              let profile = provisioningProfileDictionary(from: data),
+        guard let data = try? Data(contentsOf: profileURL) else { return nil }
+        return deviceUDID(fromProvisioningProfileData: data)
+    }
+
+    static func deviceUDID(fromProvisioningProfileData data: Data) -> String? {
+        guard let profile = provisioningProfileDictionary(from: data),
               let devices = profile["ProvisionedDevices"] as? [String],
               devices.count == 1 else { return nil }
         let value = devices[0].trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
