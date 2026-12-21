@@ -154,15 +154,7 @@ struct SigningView: View {
     @State private var appIconData: Data?
     @State private var originalAppIconURL: URL?
     @State private var selectedAppIconPhoto: PhotosPickerItem?
-    @AppStorage("signing.options.injectIntoExtensions") private var injectIntoExtensions = false
-    @AppStorage("signing.options.fileSharing") private var fileSharing = false
-    @AppStorage("signing.options.itunesFileSharing") private var itunesFileSharing = false
-    @AppStorage("signing.options.proMotion") private var proMotion = false
-    @AppStorage("signing.options.gameMode") private var gameMode = false
-    @AppStorage("signing.options.iPadFullscreen") private var iPadFullscreen = false
-    @AppStorage("signing.options.removeURLSchemes") private var removeURLSchemes = false
     @AppStorage("signing.options.removeSupportedDevices") private var removeSupportedDevices = false
-    @AppStorage("signing.options.appearance") private var appearanceRaw = SigningAppearance.system.rawValue
 
     init(workspace: SigningWorkspace = .dashboard) {
         _workspace = State(initialValue: workspace)
@@ -541,7 +533,10 @@ struct SigningView: View {
                     }
 
                 Section("Tweak / Dylib 注入") {
-                    Toggle("同时注入到 App 扩展", isOn: $injectIntoExtensions)
+                    Toggle("同时注入到 App 扩展", isOn: Binding(
+                        get: { FeatherSigningOptionsManager.shared.options.injectIntoExtensions },
+                        set: { FeatherSigningOptionsManager.shared.options.injectIntoExtensions = $0 }
+                    ))
                     if injectionURLs.isEmpty {
                         Text("尚未添加动态库。导入兼容当前设备架构的 .dylib 后，签名时会自动注入并重新签名。")
                             .font(.footnote)
@@ -573,16 +568,37 @@ struct SigningView: View {
                 }
     
                 Section("高级签名配置") {
-                    Toggle("文件共享 / 文档浏览", isOn: $fileSharing)
-                    Toggle("iTunes 文件共享", isOn: $itunesFileSharing)
-                    Toggle("iPad 强制全屏", isOn: $iPadFullscreen)
-                    Toggle("启用 ProMotion", isOn: $proMotion)
-                    Toggle("启用游戏模式支持", isOn: $gameMode)
-                    Toggle("移除 URL Scheme", isOn: $removeURLSchemes)
+                    Toggle("文件共享 / 文档浏览", isOn: Binding(
+                        get: { FeatherSigningOptionsManager.shared.options.fileSharing },
+                        set: { FeatherSigningOptionsManager.shared.options.fileSharing = $0 }
+                    ))
+                    Toggle("iTunes 文件共享", isOn: Binding(
+                        get: { FeatherSigningOptionsManager.shared.options.itunesFileSharing },
+                        set: { FeatherSigningOptionsManager.shared.options.itunesFileSharing = $0 }
+                    ))
+                    Toggle("iPad 强制全屏", isOn: Binding(
+                        get: { FeatherSigningOptionsManager.shared.options.ipadFullscreen },
+                        set: { FeatherSigningOptionsManager.shared.options.ipadFullscreen = $0 }
+                    ))
+                    Toggle("启用 ProMotion", isOn: Binding(
+                        get: { FeatherSigningOptionsManager.shared.options.proMotion },
+                        set: { FeatherSigningOptionsManager.shared.options.proMotion = $0 }
+                    ))
+                    Toggle("启用游戏模式支持", isOn: Binding(
+                        get: { FeatherSigningOptionsManager.shared.options.gameMode },
+                        set: { FeatherSigningOptionsManager.shared.options.gameMode = $0 }
+                    ))
+                    Toggle("移除 URL Scheme", isOn: Binding(
+                        get: { FeatherSigningOptionsManager.shared.options.removeURLScheme },
+                        set: { FeatherSigningOptionsManager.shared.options.removeURLScheme = $0 }
+                    ))
                     Toggle("移除设备型号限制", isOn: $removeSupportedDevices)
-                    Picker("应用外观", selection: $appearanceRaw) {
-                        ForEach(SigningAppearance.allCases) { appearance in
-                            Text(appearance.title).tag(appearance.rawValue)
+                    Picker("应用外观", selection: Binding(
+                        get: { FeatherSigningOptionsManager.shared.options.appAppearance },
+                        set: { FeatherSigningOptionsManager.shared.options.appAppearance = $0 }
+                    )) {
+                        ForEach(FeatherSigningOptions.AppAppearance.allCases, id: \.self) { appearance in
+                            Text(appearance.localizedDescription).tag(appearance)
                         }
                     }
                 }
@@ -819,7 +835,6 @@ struct SigningView: View {
         if hadUnsupportedOnlyModify { featherDefaults.signingOption = .default }
         temporarySigningOptions = featherDefaults
         let dylibsToInject = Array(Set(injectionURLs + featherDefaults.injectionFiles))
-        let shouldInjectIntoExtensions = injectIntoExtensions
         let iconDataToApply = appIconData
         let filesToRemove = featherDefaults.removeFiles
         var effectiveBundleID = bundleID.isEmpty ? (featherDefaults.appIdentifier ?? "") : bundleID
@@ -843,7 +858,7 @@ struct SigningView: View {
             effectiveAppName = replacement
         }
         let effectiveVersion = version.isEmpty ? (featherDefaults.appVersion ?? "") : version
-        let effectiveInjectIntoExtensions = shouldInjectIntoExtensions || featherDefaults.injectIntoExtensions
+        let effectiveInjectIntoExtensions = featherDefaults.injectIntoExtensions
         let shouldInstallAfterSigning = featherDefaults.post_installAppAfterSigned
         let shouldDeleteSourceAfterSigning = featherDefaults.post_deleteAppAfterSigned
         let featherAppearance: SigningAppearance = switch featherDefaults.appAppearance {
@@ -852,14 +867,14 @@ struct SigningView: View {
         case .dark: .dark
         }
         let signingOptions = SigningOptions(
-            fileSharing: fileSharing || featherDefaults.fileSharing,
-            itunesFileSharing: itunesFileSharing || featherDefaults.itunesFileSharing,
-            proMotion: proMotion || featherDefaults.proMotion,
-            gameMode: gameMode || featherDefaults.gameMode,
-            iPadFullscreen: iPadFullscreen || featherDefaults.ipadFullscreen,
-            removeURLSchemes: removeURLSchemes || featherDefaults.removeURLScheme,
+            fileSharing: featherDefaults.fileSharing,
+            itunesFileSharing: featherDefaults.itunesFileSharing,
+            proMotion: featherDefaults.proMotion,
+            gameMode: featherDefaults.gameMode,
+            iPadFullscreen: featherDefaults.ipadFullscreen,
+            removeURLSchemes: featherDefaults.removeURLScheme,
             removeSupportedDevices: removeSupportedDevices,
-            appearance: SigningAppearance(rawValue: appearanceRaw) == .system ? featherAppearance : (SigningAppearance(rawValue: appearanceRaw) ?? .system),
+            appearance: featherAppearance,
             minimumOSVersion: featherDefaults.minimumAppRequirement == .default ? nil : featherDefaults.minimumAppRequirement.rawValue,
             removeProvisioning: featherDefaults.removeProvisioning,
             removeFiles: featherDefaults.removeFiles,
