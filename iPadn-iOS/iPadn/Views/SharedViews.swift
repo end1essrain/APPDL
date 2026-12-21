@@ -565,7 +565,7 @@ struct RootView: View {
     @ViewBuilder private func pageStack(_ id: TabID) -> some View {
         switch id {
         case .files:
-            NavigationStack { FilesView() }
+            FilesView()
         case .packages:
             NavigationStack(path: $packages.path) {
                 PackagesView().navigationDestination(for: PackageRoute.self) { route in
