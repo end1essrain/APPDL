@@ -261,7 +261,10 @@ struct SigningLibraryView: View {
     }
 
     private func importIPA(_ source: URL) throws -> URL {
-        guard source.pathExtension.lowercased() == "ipa" else {
+        // Some document providers expose an IPA using its ZIP archive UTI
+        // and a .zip filename. Accept that representation, then validate that
+        // the archive actually contains a Payload app before keeping it.
+        guard ["ipa", "zip"].contains(source.pathExtension.lowercased()) else {
             throw SigningServiceError.invalidIPA
         }
         let access = source.startAccessingSecurityScopedResource()
@@ -270,7 +273,7 @@ struct SigningLibraryView: View {
         let directory = SigningService.rootDirectory.appendingPathComponent("Library", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let base = source.deletingPathExtension().lastPathComponent
-        var destination = directory.appendingPathComponent(source.lastPathComponent)
+        var destination = directory.appendingPathComponent(base).appendingPathExtension("ipa")
         if FileManager.default.fileExists(atPath: destination.path) {
             destination = directory.appendingPathComponent(base + "-" + String(UUID().uuidString.prefix(8))).appendingPathExtension("ipa")
         }
