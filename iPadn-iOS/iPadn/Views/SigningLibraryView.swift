@@ -141,7 +141,11 @@ struct SigningLibraryView: View {
         .onAppear(perform: reload)
         .fileImporter(
             isPresented: $importing,
-            allowedContentTypes: [UTType(filenameExtension: "ipa") ?? .data],
+            // IPA is a ZIP-based package and some Files/LiveContainer providers
+            // report it as public.data or public.zip-archive instead of the
+            // imported com.apple.itunes.ipa UTI. Accept data here, then validate
+            // the .ipa extension before copying it into the signing library.
+            allowedContentTypes: [.data],
             allowsMultipleSelection: true
         ) { result in
             switch result {
@@ -242,6 +246,7 @@ struct SigningLibraryView: View {
         }
         let access = source.startAccessingSecurityScopedResource()
         defer { if access { source.stopAccessingSecurityScopedResource() } }
+
         let directory = SigningService.rootDirectory.appendingPathComponent("Library", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let base = source.deletingPathExtension().lastPathComponent
@@ -249,7 +254,29 @@ struct SigningLibraryView: View {
         if FileManager.default.fileExists(atPath: destination.path) {
             destination = directory.appendingPathComponent(base + "-" + String(UUID().uuidString.prefix(8))).appendingPathExtension("ipa")
         }
-        try FileManager.default.copyItem(at: source, to: destination)
+
+        // Files/iCloud/LiveContainer document providers may vend coordinated
+        // URLs. Copy while the provider grants read access, just like the
+        // package-import pipeline, rather than copying the proxy URL directly.
+        var coordinationError: NSError?
+        var copyError: Error?
+        NSFileCoordinator().coordinate(
+            readingItemAt: source,
+            options: .withoutChanges,
+            error: &coordinationError
+        ) { readableURL in
+            do {
+                try FileManager.default.copyItem(at: readableURL, to: destination)
+            } catch {
+                copyError = error
+            }
+        }
+        if let coordinationError {
+            throw coordinationError
+        }
+        if let copyError {
+            throw copyError
+        }
         return destination
     }
 
