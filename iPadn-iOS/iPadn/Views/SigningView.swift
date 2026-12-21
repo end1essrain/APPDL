@@ -316,15 +316,12 @@ struct SigningView: View {
                     Button {
                         Task { await fetchRemoteCertificate() }
                     } label: {
-                        ZStack {
-                            HStack(spacing: 8) {
-                                if isFetchingRemoteCertificate { ProgressView().tint(.white) }
-                                Text(isFetchingRemoteCertificate ? "正在获取证书…" : "远程获取证书")
-                                    .font(.headline)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .center)
+                        HStack {
+                            if isFetchingRemoteCertificate { ProgressView().tint(.white) }
+                            Text(isFetchingRemoteCertificate ? "正在获取证书…" : "远程获取证书")
+                                .font(.headline)
+                            Spacer()
                             Image(systemName: "icloud.and.arrow.down")
-                                .frame(maxWidth: .infinity, alignment: .trailing)
                         }
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
@@ -1781,7 +1778,12 @@ private struct SigningCustomOptionsView: View {
                         onRemove: onRemoveDylib
                     )
                 } label: {
-                    Label("当前 Dylib", systemImage: "curlybraces")
+                    HStack {
+                        Spacer(minLength: 0)
+                        Label("当前 Dylib", systemImage: "curlybraces")
+                        Spacer(minLength: 0)
+                    }
+                    .frame(maxWidth: .infinity)
                 }
             }
             Section("应用组件") {
@@ -1805,7 +1807,12 @@ private struct SigningCustomOptionsView: View {
                         onRemove: onRemoveDylib
                     )
                 } label: {
-                    Label("插件", systemImage: "shippingbox")
+                    HStack {
+                        Spacer(minLength: 0)
+                        Label("插件", systemImage: "shippingbox")
+                        Spacer(minLength: 0)
+                    }
+                    .frame(maxWidth: .infinity)
                 }
             }
         }
