@@ -134,6 +134,7 @@ struct SigningView: View {
     @AppStorage("signing.customBundleID") private var customBundleID = ""
     @AppStorage("signing.customAppName") private var customAppName = ""
     @AppStorage("signing.customVersion") private var customVersion = ""
+    @AppStorage("signing.deviceUDID") private var deviceUDID = ""
     @State private var signedIPAURL: URL?
     @State private var signedApp: SigningAppInfo?
     @State private var signedIconURL: URL?
@@ -395,6 +396,27 @@ struct SigningView: View {
                     } label: {
                         LabeledContent("版本号", value: customVersion.isEmpty ? (selectedApp?.version ?? "未知") : customVersion)
                     }
+                }
+
+                Section("设备 UDID") {
+                    TextField("自动读取失败时可手动输入 UDID", text: $deviceUDID)
+                        .font(.system(.footnote, design: .monospaced))
+                        .textInputAutocapitalization(.characters)
+                        .autocorrectionDisabled()
+                    HStack {
+                        Button("自动读取") {
+                            if let value = SigningService.embeddedDeviceUDID() {
+                                deviceUDID = value
+                            } else {
+                                errorMessage = "当前内置描述文件无法唯一确定设备 UDID。请手动输入，签名流程不受影响。"
+                            }
+                        }
+                        Spacer()
+                        Button("获取 UDID") {
+                            if let url = URL(string: "https://udid.my") { UIApplication.shared.open(url) }
+                        }
+                    }
+                    .font(.footnote)
                 }
 
                 Section("签名证书") {
@@ -676,6 +698,10 @@ struct SigningView: View {
                 selectedCertificateID = persistedCertificateID
             }
             reloadCertificates()
+            if deviceUDID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+               let detectedUDID = SigningService.embeddedDeviceUDID() {
+                deviceUDID = detectedUDID
+            }
             if selectedApp == nil, let selectedIPAURL {
                 selectedApp = try? SigningIPAInspector.inspect(selectedIPAURL)
                 loadOriginalAppIcon(from: selectedIPAURL)
@@ -875,10 +901,13 @@ struct SigningView: View {
     @MainActor
     private func fetchRemoteCertificate() async {
         guard !isFetchingRemoteCertificate else { return }
-        guard let udid = SigningService.embeddedDeviceUDID() else {
-            errorMessage = "无法从当前应用的描述文件中读取唯一 UDID。请先通过 udid.my 注册设备并重新安装包含该设备 UDID 的描述文件。"
+        let enteredUDID = deviceUDID.trimmingCharacters(in: .whitespacesAndNewlines)
+        let udid = enteredUDID.isEmpty ? (SigningService.embeddedDeviceUDID() ?? "") : enteredUDID
+        guard SigningService.isValidDeviceUDID(udid) else {
+            errorMessage = "没有可用的有效设备 UDID。请在签名页面或配置页面手动输入，或使用“获取 UDID”后再试。"
             return
         }
+        deviceUDID = udid.uppercased()
 
         isFetchingRemoteCertificate = true
         defer { isFetchingRemoteCertificate = false }
@@ -1576,27 +1605,35 @@ private struct FeatherRemovalRulesView: View {
 // Copyright (C) Feather contributors. See https://github.com/claration/Feather.
 struct SigningConfigurationHomeView: View {
     @AppStorage("signing.selectedIPAPath") private var selectedIPAPath = ""
-    @State private var showingUDIDActions = false
-
-    private var embeddedUDID: String? { SigningService.embeddedDeviceUDID() }
+    @AppStorage("signing.deviceUDID") private var deviceUDID = ""
 
     var body: some View {
         List {
-            Section("设备") {
-                Button {
-                    showingUDIDActions = true
-                } label: {
-                    HStack {
-                        Label("设备 UDID", systemImage: "number")
-                        Spacer()
-                        Text(embeddedUDID ?? "未读取到")
-                            .font(.caption.monospaced())
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
+            Section("设备 UDID") {
+                TextField("自动读取失败时可手动输入 UDID", text: $deviceUDID)
+                    .font(.system(.footnote, design: .monospaced))
+                    .textInputAutocapitalization(.characters)
+                    .autocorrectionDisabled()
+                HStack {
+                    Button("自动读取") {
+                        if let value = SigningService.embeddedDeviceUDID() {
+                            deviceUDID = value
+                        }
+                    }
+                    Spacer()
+                    Button("复制") {
+                        UIPasteboard.general.string = deviceUDID
+                    }
+                    .disabled(deviceUDID.isEmpty)
+                    Spacer()
+                    Button("获取 UDID") {
+                        if let url = URL(string: "https://udid.my") { UIApplication.shared.open(url) }
                     }
                 }
-                .buttonStyle(.plain)
+                .font(.footnote)
+                Text("自动读取仅适用于内置描述文件包含唯一设备 UDID 的情况；读取失败时可直接手动输入。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
             Section("签名配置") {
                 NavigationLink {
@@ -1625,20 +1662,6 @@ struct SigningConfigurationHomeView: View {
         }
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog("设备 UDID", isPresented: $showingUDIDActions, titleVisibility: .visible) {
-            Button("复制 UDID") {
-                if let embeddedUDID { UIPasteboard.general.string = embeddedUDID }
-            }
-            .disabled(embeddedUDID == nil)
-            Button("获取 UDID") {
-                if let url = URL(string: "https://udid.my") {
-                    UIApplication.shared.open(url)
-                }
-            }
-            Button("取消", role: .cancel) {}
-        } message: {
-            Text(embeddedUDID ?? "当前应用的描述文件没有包含唯一设备 UDID。")
-        }
     }
 }
 
