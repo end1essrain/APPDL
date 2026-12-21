@@ -22,7 +22,6 @@ struct SettingsView: View {
     }
     var page = Page.root
     @EnvironmentObject private var store: ToolStore
-    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
     @State private var addingSource = false
     /// Results of the last "check all sources", by source.
@@ -299,8 +298,7 @@ struct SettingsView: View {
             }
             if page == .root {
             Section {
-                // One compact row: the icon as chosen in 应用图标 (in the appearance
-                // it currently shows), with the name, version and description beside it.
+                // Developer identity row with the name, version and description beside it.
                 HStack(alignment: .center, spacing: 14) {
                     Image("APPDLDeveloperIcon").resizable().scaledToFit().frame(width: 52, height: 52)
                         .clipShape(RoundedRectangle(cornerRadius: 52 * UX.iconCorner, style: .continuous))
