@@ -304,44 +304,6 @@ struct SigningView: View {
                         }
                     }
     
-                    HStack {
-                        Spacer(minLength: 0)
-                        Button {
-                            showingAddCertificateSheet = true
-                        } label: {
-                            Text("导入证书")
-                                .font(.headline)
-                                .foregroundStyle(.white)
-                                .frame(width: 190, height: 40)
-                                .background(Color.green, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("signing.importCertificate")
-                        Spacer(minLength: 0)
-                    }
-
-                    HStack {
-                        Spacer(minLength: 0)
-                        Button {
-                            Task { await fetchRemoteCertificate() }
-                        } label: {
-                            HStack(spacing: 8) {
-                                Text(isFetchingRemoteCertificate ? "正在获取证书…" : "远程获取证书")
-                                    .font(.headline)
-                                    .fixedSize()
-                                if isFetchingRemoteCertificate {
-                                    ProgressView().tint(.white)
-                                }
-                            }
-                            .foregroundStyle(.white)
-                            .frame(width: 190, height: 40)
-                            .background(Color.blue, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(isFetchingRemoteCertificate)
-                        .accessibilityIdentifier("signing.remoteCertificate")
-                        Spacer(minLength: 0)
-                    }
                 } header: {
                     Text("签名证书")
                 } footer: {
@@ -582,6 +544,35 @@ struct SigningView: View {
             }
         .navigationTitle(workspace.title)
         .navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            if workspace == .certificates {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Menu {
+                        Button {
+                            showingAddCertificateSheet = true
+                        } label: {
+                            Label("导入证书", systemImage: "square.and.arrow.down")
+                        }
+                        .accessibilityIdentifier("signing.importCertificate")
+
+                        Button {
+                            Task { await fetchRemoteCertificate() }
+                        } label: {
+                            if isFetchingRemoteCertificate {
+                                Label("正在获取证书…", systemImage: "arrow.triangle.2.circlepath")
+                            } else {
+                                Label("远程获取证书", systemImage: "icloud.and.arrow.down")
+                            }
+                        }
+                        .disabled(isFetchingRemoteCertificate)
+                        .accessibilityIdentifier("signing.remoteCertificate")
+                    } label: {
+                        Image(systemName: "plus")
+                    }
+                    .accessibilityLabel("添加证书")
+                }
+            }
+        }
         .fileImporter(
             isPresented: $importingIPA,
             allowedContentTypes: [UTType(filenameExtension: "ipa") ?? .data],
@@ -1751,8 +1742,8 @@ struct SigningConfigurationHomeView: View {
                             Image(systemName: "doc.on.clipboard")
                             Text("粘贴").lineLimit(1)
                         }
-                        .font(.body.weight(.semibold))
-                        .frame(width: 124, height: 43)
+                        .font(.system(size: 12, weight: .semibold))
+                        .frame(width: 87, height: 30)
                         .contentShape(Capsule())
                     }
                     .buttonStyle(.bordered)
