@@ -658,18 +658,16 @@ struct RootView: View {
             .padding(.horizontal, 8)
             .frame(height: 60)
             .background(.ultraThinMaterial, in: Capsule())
-            .overlay(Capsule().stroke(Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.10), lineWidth: 0.7))
             .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.28 : 0.13), radius: 17, x: 0, y: 7)
 
             Button {
                 store.selectTab(.search)
             } label: {
                 Image(systemName: searchDestination.symbol)
-                    .font(.system(size: 17, weight: tabs.id == .search ? .semibold : .medium))
+                    .font(.system(size: 14, weight: tabs.id == .search ? .semibold : .medium))
                     .foregroundStyle(tabs.id == .search ? Color.accentColor : Color.secondary)
                     .frame(width: 48, height: 48)
                     .background(.ultraThinMaterial, in: Circle())
-                    .overlay(Circle().stroke(Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.10), lineWidth: 0.7))
                     .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.28 : 0.13), radius: 17, x: 0, y: 7)
                     .contentShape(Circle())
             }
@@ -693,7 +691,7 @@ struct RootView: View {
             VStack(spacing: 3) {
                 ZStack(alignment: .topTrailing) {
                     Image(systemName: item.id == .signing ? "checkmark.seal.fill" : item.symbol)
-                        .font(.system(size: 22, weight: tabs.id == item.id ? .semibold : .regular))
+                        .font(.system(size: 17, weight: tabs.id == item.id ? .semibold : .regular))
                     if item.id == .downloads && downloadsBadge > 0 {
                         Text(downloadsBadge > 99 ? "99+" : "\(downloadsBadge)")
                             .font(.system(size: 8, weight: .bold))
@@ -705,7 +703,7 @@ struct RootView: View {
                     }
                 }
                 Text(item.title)
-                    .font(.system(size: 17, weight: tabs.id == item.id ? .semibold : .regular))
+                    .font(.system(size: 10, weight: tabs.id == item.id ? .semibold : .regular))
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
             }
