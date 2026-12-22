@@ -1781,12 +1781,15 @@ private struct FilesDirectoryView: View {
                 transferActionBar
             }
         }
-        .fileImporter(
-            isPresented: $showImporter,
-            allowedContentTypes: [.item, .data, .archive],
-            allowsMultipleSelection: true
-        ) { result in
-            importFiles(result)
+        .sheet(isPresented: $showImporter) {
+            SystemDocumentPicker(
+                contentTypes: [.item, .data, .archive],
+                allowsMultipleSelection: true
+            ) { result in
+                showImporter = false
+                importFiles(result)
+            }
+            .ignoresSafeArea()
         }
         .sheet(item: $creation) { mode in
             FileCreateSheet(mode: mode) { name, contents in
