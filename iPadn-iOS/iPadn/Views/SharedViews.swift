@@ -384,29 +384,35 @@ struct RootView: View {
                     if store.settings.floatingTabBar {
                         // Do not mount a TabView in floating mode: SwiftUI can
                         // retain its UIKit tab bar even when the toolbar is hidden.
-                        ZStack {
-                            ForEach(destinations, id: \.id) { item in
-                                pageStack(item.id)
-                                    .opacity(tabs.id == item.id ? 1 : 0)
-                                    .allowsHitTesting(tabs.id == item.id)
-                                    .accessibilityHidden(tabs.id != item.id)
-                                    .zIndex(tabs.id == item.id ? 1 : 0)
+                        Group {
+                            switch tabs.id {
+                            case .files: pageStack(.files)
+                            case .search: pageStack(.search)
+                            case .downloads: pageStack(.downloads)
+                            case .packages: pageStack(.packages)
+                            case .signing: pageStack(.signing)
+                            case .purchased: pageStack(.purchased)
+                            case .accounts: pageStack(.accounts)
                             }
                         }
+                        .id(tabs.id)
                         .safeAreaInset(edge: .bottom, spacing: 0) { floatingPhoneTabBar }
                     } else {
-                        // Use the same custom page host as floating mode so the
-                        // system TabView does not create its automatic “更多” overflow
-                        // navigation item when six destinations are present.
-                        ZStack {
-                            ForEach(destinations, id: \.id) { item in
-                                pageStack(item.id)
-                                    .opacity(tabs.id == item.id ? 1 : 0)
-                                    .allowsHitTesting(tabs.id == item.id)
-                                    .accessibilityHidden(tabs.id != item.id)
-                                    .zIndex(tabs.id == item.id ? 1 : 0)
+                        // Mount only the selected page. Keeping every tab's
+                        // NavigationStack alive at once creates competing sheet and
+                        // fileImporter presenters, so Files and Signing imports can fail.
+                        Group {
+                            switch tabs.id {
+                            case .files: pageStack(.files)
+                            case .search: pageStack(.search)
+                            case .downloads: pageStack(.downloads)
+                            case .packages: pageStack(.packages)
+                            case .signing: pageStack(.signing)
+                            case .purchased: pageStack(.purchased)
+                            case .accounts: pageStack(.accounts)
                             }
                         }
+                        .id(tabs.id)
                         .safeAreaInset(edge: .bottom, spacing: 0) { phoneTabBar }
                     }
                 }
