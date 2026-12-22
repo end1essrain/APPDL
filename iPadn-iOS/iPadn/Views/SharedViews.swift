@@ -648,15 +648,15 @@ struct RootView: View {
     /// and search in its own circular glass control. Selection remains owned
     /// by the existing TabState/ToolStore, so both styles share navigation.
     private var floatingPhoneTabBar: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 10) {
             HStack(spacing: 0) {
                 ForEach(destinations.filter { $0.id != .search }, id: \.id) { item in
                     floatingTabButton(item)
                         .frame(maxWidth: .infinity)
                 }
             }
-            .padding(.horizontal, 4)
-            .frame(height: 56)
+            .padding(.horizontal, 8)
+            .frame(height: 60)
             .background(.ultraThinMaterial, in: Capsule())
             .overlay(Capsule().stroke(Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.10), lineWidth: 0.7))
             .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.28 : 0.13), radius: 17, x: 0, y: 7)
@@ -665,9 +665,9 @@ struct RootView: View {
                 store.selectTab(.search)
             } label: {
                 Image(systemName: searchDestination.symbol)
-                    .font(.system(size: 20, weight: tabs.id == .search ? .semibold : .medium))
+                    .font(.system(size: 22, weight: tabs.id == .search ? .semibold : .medium))
                     .foregroundStyle(tabs.id == .search ? Color.accentColor : Color.secondary)
-                    .frame(width: 44, height: 44)
+                    .frame(width: 48, height: 48)
                     .background(.ultraThinMaterial, in: Circle())
                     .overlay(Circle().stroke(Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.10), lineWidth: 0.7))
                     .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.28 : 0.13), radius: 17, x: 0, y: 7)
@@ -678,9 +678,10 @@ struct RootView: View {
             .accessibilityValue(tabs.id == .search ? "已选中" : "")
             .accessibilityIdentifier("tab.search.floating")
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, 24)
         .padding(.top, 8)
         .padding(.bottom, 8)
+        .frame(maxWidth: 360)
         .frame(maxWidth: .infinity)
         .background(Color.clear)
     }
@@ -692,7 +693,7 @@ struct RootView: View {
             VStack(spacing: 3) {
                 ZStack(alignment: .topTrailing) {
                     Image(systemName: item.id == .signing ? "checkmark.seal.fill" : item.symbol)
-                        .font(.system(size: 18, weight: tabs.id == item.id ? .semibold : .regular))
+                        .font(.system(size: 22, weight: tabs.id == item.id ? .semibold : .regular))
                     if item.id == .downloads && downloadsBadge > 0 {
                         Text(downloadsBadge > 99 ? "99+" : "\(downloadsBadge)")
                             .font(.system(size: 8, weight: .bold))
@@ -704,13 +705,13 @@ struct RootView: View {
                     }
                 }
                 Text(item.title)
-                    .font(.system(size: 10, weight: tabs.id == item.id ? .semibold : .regular))
+                    .font(.system(size: 17, weight: tabs.id == item.id ? .semibold : .regular))
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
             }
             .foregroundStyle(tabs.id == item.id ? Color.accentColor : Color.secondary)
             .frame(maxWidth: .infinity)
-            .frame(height: 56)
+            .frame(height: 60)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
