@@ -1129,6 +1129,16 @@
 			isa = PBXBuildFile;
 			fileRef = 0DCDD6B6150838BA6D7A2C9C;
 		};
+			C0DE00000000000000000001 = {
+				isa = PBXFileReference;
+				lastKnownFileType = text;
+				path = "Resources/Zsign-MIT.txt";
+				sourceTree = "<group>";
+			};
+			C0DE00000000000000000002 = {
+				isa = PBXBuildFile;
+				fileRef = C0DE00000000000000000001;
+			};
 		B48068D2D8523DD400DE9F9C = {
 			isa = PBXFileReference;
 			lastKnownFileType = text;
@@ -1672,6 +1682,107 @@
 			isa = PBXBuildFile;
 			productRef = F7DFB174695B0A1A0FA95C8C;
 		};
+
+		A0A0A0A0A0A0A0A0A0A0A001 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "Services/SigningService.swift";
+			sourceTree = "<group>";
+		};
+		A0A0A0A0A0A0A0A0A0A0A002 = {
+			isa = PBXBuildFile;
+			fileRef = A0A0A0A0A0A0A0A0A0A0A001;
+		};
+		C0C0C0C0C0C0C0C0C0C0C001 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "Services/SigningIPAInspector.swift";
+			sourceTree = "<group>";
+		};
+		C0C0C0C0C0C0C0C0C0C0C002 = {
+			isa = PBXBuildFile;
+			fileRef = C0C0C0C0C0C0C0C0C0C0C001;
+		};
+		A0A0A0A0A0A0A0A0A0A0A003 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "Views/SigningView.swift";
+			sourceTree = "<group>";
+		};
+		A0A0A0A0A0A0A0A0A0A0A004 = {
+			isa = PBXBuildFile;
+			fileRef = A0A0A0A0A0A0A0A0A0A0A003;
+		};
+
+		130319C06B1B3ABD9EECADE4 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "Views/SigningLibraryView.swift";
+			sourceTree = "<group>";
+		};
+		21CD3A6244DE829D0BE52721 = {
+			isa = PBXBuildFile;
+			fileRef = 130319C06B1B3ABD9EECADE4;
+		};
+		6895D107AC3B9D7DE2C67AE0 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = "Views/SigningSourcesView.swift";
+			sourceTree = "<group>";
+		};
+		94A3E4EF590706A93978F3C5 = {
+			isa = PBXBuildFile;
+			fileRef = 6895D107AC3B9D7DE2C67AE0;
+		};
+		658F395B7C7C784EC79B6241 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = SigningSourceTests.swift;
+			sourceTree = "<group>";
+		};
+		2683D83A31B588658539C41D = {
+			isa = PBXBuildFile;
+			fileRef = 658F395B7C7C784EC79B6241;
+		};
+		E32717597D65FE39B50F8D5C = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = SigningCertificateTests.swift;
+			sourceTree = "<group>";
+		};
+		776DC11289ABEC29242B5405 = {
+			isa = PBXBuildFile;
+			fileRef = E32717597D65FE39B50F8D5C;
+		};
+		457AC8024359F83E436F19D6 = {
+			isa = PBXFileReference;
+			lastKnownFileType = sourcecode.swift;
+			path = SigningOptionsTests.swift;
+			sourceTree = "<group>";
+		};
+		51F1942BF9DB7806DD83A0BE = {
+			isa = PBXBuildFile;
+			fileRef = 457AC8024359F83E436F19D6;
+		};
+
+		B0B0B0B0B0B0B0B0B0B0B001 = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/claration/zsign.git";
+			requirement = {
+				kind = revision;
+				revision = c4ba9da4283031c07efa03bce42c4b8602d22e73;
+			};
+		};
+		B0B0B0B0B0B0B0B0B0B0B002 = {
+			isa = XCSwiftPackageProductDependency;
+			package = B0B0B0B0B0B0B0B0B0B0B001;
+			productName = Zsign;
+		};
+		B0B0B0B0B0B0B0B0B0B0B003 = {
+			isa = PBXBuildFile;
+			productRef = B0B0B0B0B0B0B0B0B0B0B002;
+		};
+
 		A5660BF89DD2D657048780AB = {
 			isa = PBXGroup;
 			children = (
@@ -1787,6 +1898,7 @@
 				03D6FDAD4474AB42F9FEA974,
 				0DCDD6B6150838BA6D7A2C9C,
 				B48068D2D8523DD400DE9F9C,
+				C0DE00000000000000000001,
 				393950C9B69B23E630913278,
 				B16C09C8BC30D4CC7B42836D,
 				07498F436E837AD5A8268353,
@@ -1813,6 +1925,11 @@
 				262CA155926835A2731AAAC8,
 				F3DB2492E80217C25964B1F3,
 				C1E36C75A6B6E7BC0D47881C,
+				C0C0C0C0C0C0C0C0C0C0C001,
+				A0A0A0A0A0A0A0A0A0A0A001,
+				A0A0A0A0A0A0A0A0A0A0A003,
+				130319C06B1B3ABD9EECADE4,
+				6895D107AC3B9D7DE2C67AE0,
 			);
 			path = iPadn;
 			sourceTree = "<group>";
@@ -1845,6 +1962,9 @@
 				31FC0197097DEB265624F791,
 				43B20E5B39E4494D4F6661D0,
 				B0563010449BDC3A2DFEF8A0,
+				658F395B7C7C784EC79B6241,
+				E32717597D65FE39B50F8D5C,
+				457AC8024359F83E436F19D6,
 			);
 			path = iPadnTests;
 			sourceTree = "<group>";
@@ -1981,6 +2101,11 @@
 				048737C92F69EE7792D86FB8,
 				602C803087A12AEA20D12013,
 				A1F4EF592471EABF4786BF74,
+				C0C0C0C0C0C0C0C0C0C0C002,
+				A0A0A0A0A0A0A0A0A0A0A002,
+				A0A0A0A0A0A0A0A0A0A0A004,
+			21CD3A6244DE829D0BE52721,
+			94A3E4EF590706A93978F3C5,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1996,6 +2121,7 @@
 				C264D09531E6FF7826C42F20,
 				205361543E379B7DFD2D6733,
 				4850C12D6B2731E5117A603F,
+				C0DE00000000000000000002,
 				85310CBF180B460ABE6CA437,
 				5D0F67C75A14F5F9E05AFB4A,
 				C803CD311DF260E5BC8296F3,
@@ -2029,6 +2155,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				0E2952C57168E56459E1915B,
+				B0B0B0B0B0B0B0B0B0B0B003,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -2076,6 +2203,9 @@
 				9EF5340217398D630611606B,
 				94D74D268EED7E604E63E8E4,
 				6474B699E7D3303EDAF747F3,
+				2683D83A31B588658539C41D,
+				776DC11289ABEC29242B5405,
+				51F1942BF9DB7806DD83A0BE,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -2163,7 +2293,7 @@
 				TARGETED_DEVICE_FAMILY = "1,2";
 				INFOPLIST_FILE = "iPadn/Info.plist";
 				GENERATE_INFOPLIST_FILE = NO;
-				MARKETING_VERSION = 2.3.5;
+				MARKETING_VERSION = 1.1.1;
 				CURRENT_PROJECT_VERSION = 41;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
@@ -2212,7 +2342,7 @@
 				TARGETED_DEVICE_FAMILY = "1,2";
 				INFOPLIST_FILE = "iPadn/Info.plist";
 				GENERATE_INFOPLIST_FILE = NO;
-				MARKETING_VERSION = 2.3.5;
+				MARKETING_VERSION = 1.1.1;
 				CURRENT_PROJECT_VERSION = 41;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
@@ -2355,6 +2485,7 @@
 			name = iPadn;
 			packageProductDependencies = (
 				0507EAB0D89D8F0B76FF0550,
+				B0B0B0B0B0B0B0B0B0B0B002,
 			);
 			productName = iPadn;
 			productReference = DEF93E8F8AC229A0D98BBEFA;
@@ -2625,7 +2756,7 @@
 				TARGETED_DEVICE_FAMILY = "1,2";
 				INFOPLIST_FILE = "iPadnLiveActivity/Info.plist";
 				GENERATE_INFOPLIST_FILE = NO;
-				MARKETING_VERSION = 2.3.5;
+				MARKETING_VERSION = 1.1.1;
 				CURRENT_PROJECT_VERSION = 41;
 				SKIP_INSTALL = YES;
 				APPLICATION_EXTENSION_API_ONLY = YES;
@@ -2653,7 +2784,7 @@
 				TARGETED_DEVICE_FAMILY = "1,2";
 				INFOPLIST_FILE = "iPadnLiveActivity/Info.plist";
 				GENERATE_INFOPLIST_FILE = NO;
-				MARKETING_VERSION = 2.3.5;
+				MARKETING_VERSION = 1.1.1;
 				CURRENT_PROJECT_VERSION = 41;
 				SKIP_INSTALL = YES;
 				APPLICATION_EXTENSION_API_ONLY = YES;
@@ -2770,6 +2901,7 @@
 			);
 			packageReferences = (
 				9BC77B6C9BFAFB5749CF4757,
+				B0B0B0B0B0B0B0B0B0B0B001,
 			);
 		};
 	};

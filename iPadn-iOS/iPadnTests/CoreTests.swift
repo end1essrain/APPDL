@@ -2994,12 +2994,12 @@ final class CoreTests: XCTestCase {
         store.settings.proMode = false
         store.selectTab(.accounts)
         XCTAssertEqual(store.tabs.id, .accounts)
-        XCTAssertEqual(store.tabs.selection, 3)
+        XCTAssertEqual(store.tabs.selection, store.tabOrder.firstIndex(of: .accounts) ?? -1)
 
         store.accountNav.setRoutes([.settings(.root)])
         store.settings.proMode = true
         XCTAssertEqual(store.tabs.id, .accounts)
-        XCTAssertEqual(store.tabs.selection, 4)
+        XCTAssertEqual(store.tabs.selection, store.tabOrder.firstIndex(of: .accounts) ?? -1)
         XCTAssertEqual(store.accountNav.routes, [.settings(.root)])
         XCTAssertEqual(store.accountNav.path.count, 1)
 
@@ -3007,7 +3007,7 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(store.accountNav.path.count, 2)
         store.settings.proMode = false
         XCTAssertEqual(store.tabs.id, .accounts)
-        XCTAssertEqual(store.tabs.selection, 3)
+        XCTAssertEqual(store.tabs.selection, store.tabOrder.firstIndex(of: .accounts) ?? -1)
         XCTAssertEqual(store.accountNav.routes, [.settings(.root)])
         XCTAssertEqual(store.accountNav.path.count, 1)
 
@@ -3021,7 +3021,7 @@ final class CoreTests: XCTestCase {
         store.settings.proMode = true
         store.selectTab(.packages)
         XCTAssertEqual(store.tabs.id, .packages)
-        XCTAssertEqual(store.tabs.selection, 2)
+        XCTAssertEqual(store.tabs.selection, store.tabOrder.firstIndex(of: .packages) ?? -1)
         FairPlayPresentation.shared.navigate(.history)
         let revBefore = FairPlayPresentation.shared.navigationRevision
         FairPlayPresentation.shared.clearPath()
@@ -3029,8 +3029,8 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(FairPlayPresentation.shared.navigationRevision, revBefore,
                        "Clearing path on Pro Mode exit must not bump navigationRevision and trigger an onChange loop")
         store.settings.proMode = false
-        XCTAssertEqual(store.tabs.id, .downloads)
-        XCTAssertEqual(store.tabs.selection, 1)
+        XCTAssertEqual(store.tabs.id, .packages)
+        XCTAssertEqual(store.tabs.selection, store.tabOrder.firstIndex(of: .packages) ?? -1)
     }
 
     @MainActor

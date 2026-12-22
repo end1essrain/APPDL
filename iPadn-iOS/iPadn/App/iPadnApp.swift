@@ -42,8 +42,16 @@ enum AppContainer {
             }
             store.settings.appearance = ProcessInfo.processInfo.arguments.contains("--dark") ? "dark" : "light"
             if ProcessInfo.processInfo.arguments.contains("--downloads") { store.selectTab(.downloads) }
-            if ProcessInfo.processInfo.arguments.contains("--accounts") { store.prepareAccountPreview(); store.selectTab(.accounts) }
-            if ProcessInfo.processInfo.arguments.contains("--purchased") { store.prepareAccountPreview(); store.selectTab(.purchased) }
+            if ProcessInfo.processInfo.arguments.contains("--accounts") {
+                store.prepareAccountPreview()
+                store.selectTab(.accounts)
+                store.accountNav.setRoutes([.accountManagement])
+            }
+            if ProcessInfo.processInfo.arguments.contains("--purchased") {
+                store.prepareAccountPreview()
+                store.selectTab(.accounts)
+                store.accountNav.setRoutes([.purchased])
+            }
             if ProcessInfo.processInfo.arguments.contains("--archive") { store.prepareArchivePreview() }
             if ProcessInfo.processInfo.arguments.contains("--notice-preview") { store.infoMessage = "已复制到剪贴板" }
             return store
@@ -137,9 +145,33 @@ struct iPadnApp: App {
                 .environmentObject(store.signer)
                 .tint(UX.tint)
                 .toggleStyle(TintedSwitchToggleStyle())
-                .onOpenURL { store.receiveExternalURL($0) }
+                .onOpenURL { url in
+                    if url.scheme?.lowercased() == "ipadn",
+                       url.host?.lowercased() == "udid" {
+                        let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+                        let value = components?.queryItems?.first(where: {
+                            ["udid", "value"].contains($0.name.lowercased())
+                        })?.value ?? url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+                        if SigningService.isValidDeviceUDID(value) {
+                            UserDefaults.standard.set(
+                                value.trimmingCharacters(in: .whitespacesAndNewlines).uppercased(),
+                                forKey: "signing.deviceUDID"
+                            )
+                            store.infoMessage = "设备 UDID 已填入"
+                        } else {
+                            store.infoMessage = "返回的设备 UDID 格式无效"
+                        }
+                    } else {
+                        store.receiveExternalURL(url)
+                    }
+                }
                 .onAppear {
                     configureLock(launching: true)
+                    let savedUDID = UserDefaults.standard.string(forKey: "signing.deviceUDID") ?? ""
+                    if !SigningService.isValidDeviceUDID(savedUDID),
+                       let detectedUDID = SigningService.embeddedDeviceUDID() {
+                        UserDefaults.standard.set(detectedUDID, forKey: "signing.deviceUDID")
+                    }
                     TemporaryExportSweeper.sweepStaleFiles()
                 }
                 .task {

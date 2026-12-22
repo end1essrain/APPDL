@@ -80,7 +80,8 @@ struct PackageInstallationView: View {
                                      : openingSystem ? "正在打开安装…" : "安装")
                                     .contentTransition(.opacity)
                             }
-                            .frame(maxWidth: .infinity)
+                            .frame(minWidth: 112, maxWidth: 168)
+                            .padding(.vertical, 7)
                             .animation(.easeOut(duration: 0.15), value: busy || openingSystem || cancelling || nativePhase != nil)
                         }
                         .buttonStyle(PrimaryButtonStyle()).disabled(busy || openingSystem || cancelling || nativePhase != nil)
@@ -91,7 +92,8 @@ struct PackageInstallationView: View {
                             } label: {
                                 Label(isLockedInSystemInstall ? "系统安装阶段无法取消" : cancelling ? "正在取消…" : "取消安装",
                                       systemImage: isLockedInSystemInstall ? "lock.fill" : "xmark.circle")
-                                    .frame(maxWidth: .infinity)
+                                    .frame(minWidth: 132, maxWidth: 190)
+                                    .padding(.vertical, 6)
                             }
                             .buttonStyle(.borderless)
                             .foregroundStyle(isLockedInSystemInstall || cancelling ? Color.secondary : Color.primary)

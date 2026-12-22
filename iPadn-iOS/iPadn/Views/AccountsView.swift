@@ -108,10 +108,6 @@ private struct AccountsListContent: View {
                 }
                 NavigationLink(value: AccountRoute.testFlight) { Label("TestFlight", systemImage: "airplane") }
                     .accessibilityIdentifier("account.testflight")
-                NavigationLink(value: AccountRoute.settings(.root)) {
-                    AccountSettingsRow(store: store)
-                }
-                .accessibilityIdentifier("accounts.settings")
             }
             if apple.active != nil {
                 Section {
