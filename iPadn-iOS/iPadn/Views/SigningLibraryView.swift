@@ -146,26 +146,25 @@ struct SigningLibraryView: View {
         .onChange(of: pendingIPAPath) { _ in
             consumePendingIPA()
         }
-        .fileImporter(
-            isPresented: $importing,
-            // IPA is a ZIP-based package and some Files/LiveContainer providers
-            // report it as public.data or public.zip-archive instead of the
-            // imported com.apple.itunes.ipa UTI. Accept data here, then validate
-            // the .ipa extension before copying it into the signing library.
-            allowedContentTypes: [.item, .data, .archive],
-            allowsMultipleSelection: true
-        ) { result in
-            switch result {
-            case .failure(let error):
-                alert = .error(error.localizedDescription)
-            case .success(let urls):
-                do {
-                    for url in urls { _ = try importIPA(url) }
-                    reload()
-                } catch {
+        .sheet(isPresented: $importing) {
+            SystemDocumentPicker(
+                contentTypes: [.item, .data, .archive],
+                allowsMultipleSelection: true
+            ) { result in
+                importing = false
+                switch result {
+                case .failure(let error):
                     alert = .error(error.localizedDescription)
+                case .success(let urls):
+                    do {
+                        for url in urls { _ = try importIPA(url) }
+                        reload()
+                    } catch {
+                        alert = .error(error.localizedDescription)
+                    }
                 }
             }
+            .ignoresSafeArea()
         }
         .confirmationDialog("已签名 IPA", isPresented: $showingSignedActions, titleVisibility: .visible) {
             if let url = selectedActionURL {
