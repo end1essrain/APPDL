@@ -610,7 +610,7 @@ struct RootView: View {
                     VStack(spacing: 4) {
                         ZStack(alignment: .topTrailing) {
                             Image(systemName: item.id == .signing ? "checkmark.seal.fill" : item.symbol)
-                                .font(.system(size: 10, weight: tabs.id == item.id ? .semibold : .regular))
+                                .font(.system(size: 22, weight: tabs.id == item.id ? .semibold : .regular))
                             if item.id == .downloads && downloadsBadge > 0 {
                                 Text(downloadsBadge > 99 ? "99+" : "\(downloadsBadge)")
                                     .font(.system(size: 8, weight: .bold))
@@ -1730,8 +1730,8 @@ private struct FilesDirectoryView: View {
                 Menu {
                     Button("导入文件", systemImage: "square.and.arrow.down") { showImporter = true }
                     Divider()
+                    Button("新建文件", systemImage: "doc.badge.plus") { creation = .file }
                     Button("新建文件夹", systemImage: "folder.badge.plus") { creation = .folder }
-                    Button("新建空文件", systemImage: "doc.badge.plus") { creation = .file }
                 } label: {
                     Image(systemName: "plus")
                         .font(.system(size: 18, weight: .semibold))
@@ -2445,7 +2445,7 @@ private enum FileTransferMode {
 private enum FileCreation: String, Identifiable {
     case folder, file
     var id: String { rawValue }
-    var title: String { self == .folder ? "新建文件夹" : "新建空文件" }
+    var title: String { self == .folder ? "新建文件夹" : "新建文件" }
 }
 
 private struct FileCreateSheet: View {
