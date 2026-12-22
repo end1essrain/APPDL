@@ -568,6 +568,7 @@ struct SigningView: View {
                         .accessibilityIdentifier("signing.remoteCertificate")
                     } label: {
                         Image(systemName: "plus")
+                            .font(.system(size: 17, weight: .bold))
                     }
                     .accessibilityLabel("添加证书")
                 }
