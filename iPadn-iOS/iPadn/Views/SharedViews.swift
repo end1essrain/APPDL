@@ -395,15 +395,18 @@ struct RootView: View {
                         }
                         .safeAreaInset(edge: .bottom, spacing: 0) { floatingPhoneTabBar }
                     } else {
-                        TabView(selection: tabSelectionBinding) {
-                            pageStack(.files).tabItem { tabLabel(filesDestination) }.tag(TabID.files)
-                            pageStack(.signing).tabItem { tabLabel(signingDestination) }.tag(TabID.signing)
-                            pageStack(.packages).tabItem { tabLabel(packagesDestination) }.tag(TabID.packages)
-                            pageStack(.downloads).tabItem { tabLabel(downloadsDestination) }.badge(downloadsBadge).tag(TabID.downloads)
-                            pageStack(.search).tabItem { tabLabel(searchDestination) }.tag(TabID.search)
-                            pageStack(.accounts).tabItem { tabLabel(accountsDestination) }.tag(TabID.accounts)
+                        // Use the same custom page host as floating mode so the
+                        // system TabView does not create its automatic “更多” overflow
+                        // navigation item when six destinations are present.
+                        ZStack {
+                            ForEach(destinations, id: \.id) { item in
+                                pageStack(item.id)
+                                    .opacity(tabs.id == item.id ? 1 : 0)
+                                    .allowsHitTesting(tabs.id == item.id)
+                                    .accessibilityHidden(tabs.id != item.id)
+                                    .zIndex(tabs.id == item.id ? 1 : 0)
+                            }
                         }
-                        .toolbar(.hidden, for: .tabBar)
                         .safeAreaInset(edge: .bottom, spacing: 0) { phoneTabBar }
                     }
                 }
@@ -639,9 +642,6 @@ struct RootView: View {
         .padding(.horizontal, 3)
         .padding(.top, 5)
         .background(.ultraThinMaterial)
-        .overlay(alignment: .top) {
-            Rectangle().fill(Color.primary.opacity(0.08)).frame(height: 0.5)
-        }
     }
 
     /// APPDL-style floating navigation: five destinations in a glass capsule
