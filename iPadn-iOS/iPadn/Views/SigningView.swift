@@ -1724,8 +1724,8 @@ struct SigningConfigurationHomeView: View {
                             Image(systemName: "safari")
                             Text("获取 UDID").lineLimit(1)
                         }
-                        .font(.system(size: 12, weight: .semibold))
-                        .frame(width: 87, height: 30)
+                        .font(.system(size: 11, weight: .semibold))
+                        .frame(width: 78, height: 27)
                         .contentShape(Capsule())
                     }
                     .buttonStyle(.borderedProminent)
@@ -1742,8 +1742,8 @@ struct SigningConfigurationHomeView: View {
                             Image(systemName: "doc.on.clipboard")
                             Text("粘贴").lineLimit(1)
                         }
-                        .font(.system(size: 12, weight: .semibold))
-                        .frame(width: 87, height: 30)
+                        .font(.system(size: 11, weight: .semibold))
+                        .frame(width: 78, height: 27)
                         .contentShape(Capsule())
                     }
                     .buttonStyle(.bordered)
