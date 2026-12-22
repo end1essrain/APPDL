@@ -1736,12 +1736,13 @@ struct SigningConfigurationHomeView: View {
                             Image(systemName: "safari")
                             Text("获取 UDID").lineLimit(1)
                         }
-                        .font(.system(size: 12, weight: .semibold))
-                        .frame(width: 73, height: 27)
-                        .contentShape(Capsule())
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 24)
+                        .padding(.vertical, 11)
+                        .background(UX.tint, in: Capsule())
                     }
-                    .buttonStyle(.borderedProminent)
-                    .buttonBorderShape(.capsule)
+                    .buttonStyle(.plain)
 
                     Button {
                         let value = (UIPasteboard.general.string ?? "")
@@ -1754,12 +1755,13 @@ struct SigningConfigurationHomeView: View {
                             Image(systemName: "doc.on.clipboard")
                             Text("粘贴").lineLimit(1)
                         }
-                        .font(.system(size: 12, weight: .semibold))
-                        .frame(width: 73, height: 27)
-                        .contentShape(Capsule())
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 24)
+                        .padding(.vertical, 11)
+                        .background(UX.tint, in: Capsule())
                     }
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.capsule)
+                    .buttonStyle(.plain)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Text("在页面复制设备 UDID 后，返回这里点击“粘贴”即可。")
