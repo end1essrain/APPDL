@@ -365,27 +365,13 @@ struct SettingsView: View {
                 }
             )
         }
-        .fileImporter(isPresented: $importingBackup, allowedContentTypes: [.json, .data]) { result in
-            guard case .success(let url) = result else {
-                if case .failure(let error) = result {
-                    deferredBackupImport = .failure(error)
-                    scheduleBackupImportPresentation()
+        .sheet(isPresented: $importingBackup) {
+            SystemDocumentPicker(contentTypes: [.json, .data], allowsMultipleSelection: false) { result in
+                DispatchQueue.main.async {
+                    importingBackup = false
+                    handleBackupImport(result)
                 }
-                return
             }
-            let scoped = url.startAccessingSecurityScopedResource()
-            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            do {
-                if let fileSize = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
-                   fileSize > AccountProfileBackup.maxImportBytes {
-                    throw AccountBackupError.fileTooLarge
-                }
-                let data = try Data(contentsOf: url)
-                deferredBackupImport = .success(try store.previewBackup(data: data))
-            } catch {
-                deferredBackupImport = .failure(error)
-            }
-            scheduleBackupImportPresentation()
         }
         .compatibleOnChange(of: importingBackup) { isImporting in
             if !isImporting { scheduleBackupImportPresentation() }
@@ -473,6 +459,28 @@ extension SettingsView {
     private struct EncryptedBackupItem: Identifiable {
         let id = UUID()
         let data: Data
+    }
+
+    private func handleBackupImport(_ result: Result<[URL], Error>) {
+        switch result {
+        case .success(let urls):
+            guard let url = urls.first else { return }
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            do {
+                if let fileSize = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+                   fileSize > AccountProfileBackup.maxImportBytes {
+                    throw AccountBackupError.fileTooLarge
+                }
+                let data = try Data(contentsOf: url)
+                deferredBackupImport = .success(try store.previewBackup(data: data))
+            } catch {
+                deferredBackupImport = .failure(error)
+            }
+        case .failure(let error):
+            deferredBackupImport = .failure(error)
+        }
+        scheduleBackupImportPresentation()
     }
 
     private func scheduleBackupImportPresentation() {
