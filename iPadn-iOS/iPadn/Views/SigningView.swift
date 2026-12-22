@@ -1451,7 +1451,7 @@ struct FeatherSigningOptionsView: View {
                 showingRandomString = true
             } label: {
                 HStack {
-                    Label("随机标识后缀", systemImage: "number")
+                    Label("随机标识后缀", systemImage: "shuffle")
                     Spacer()
                     Text(options.ppqString).foregroundStyle(.secondary)
                 }
@@ -1506,11 +1506,15 @@ struct FeatherSigningOptionsView: View {
 
     private var injectionSection: some View {
         Section("插件") {
-            Picker("注入路径", selection: $options.injectPath) {
+            Picker(selection: $options.injectPath) {
                 ForEach(FeatherSigningOptions.InjectPath.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            } label: {
+                Label("注入路径", systemImage: "doc.badge.gearshape")
             }
-            Picker("注入目录", selection: $options.injectFolder) {
+            Picker(selection: $options.injectFolder) {
                 ForEach(FeatherSigningOptions.InjectFolder.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            } label: {
+                Label("注入目录", systemImage: "folder.badge.gearshape")
             }
             toggle("注入到扩展", systemImage: "syringe", value: \.injectIntoExtensions)
             NavigationLink {
