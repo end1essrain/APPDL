@@ -380,33 +380,32 @@ struct RootView: View {
                     .background(Color(.systemGroupedBackground))
                 }
             } else {
-                TabView(selection: tabSelectionBinding) {
-                    pageStack(.files)
-                        .tabItem { tabLabel(filesDestination) }
-                        .tag(TabID.files)
-                    pageStack(.signing)
-                        .tabItem { tabLabel(signingDestination) }
-                        .tag(TabID.signing)
-                    pageStack(.packages)
-                        .tabItem { tabLabel(packagesDestination) }
-                        .tag(TabID.packages)
-                    pageStack(.downloads)
-                        .tabItem { tabLabel(downloadsDestination) }
-                        .badge(downloadsBadge)
-                        .tag(TabID.downloads)
-                    pageStack(.search)
-                        .tabItem { tabLabel(searchDestination) }
-                        .tag(TabID.search)
-                    pageStack(.accounts)
-                        .tabItem { tabLabel(accountsDestination) }
-                        .tag(TabID.accounts)
-                }
-                // UIKit's native iPhone tab bar moves items after the fifth
-                // into "More". Keep all six destinations visible in our own
-                // evenly-sized bar while retaining TabView's independent stacks.
-                .toolbar(.hidden, for: .tabBar)
-                .safeAreaInset(edge: .bottom, spacing: 0) {
-                    if store.settings.floatingTabBar { floatingPhoneTabBar } else { phoneTabBar }
+                Group {
+                    if store.settings.floatingTabBar {
+                        // Do not mount a TabView in floating mode: SwiftUI can
+                        // retain its UIKit tab bar even when the toolbar is hidden.
+                        ZStack {
+                            ForEach(destinations, id: \.id) { item in
+                                pageStack(item.id)
+                                    .opacity(tabs.id == item.id ? 1 : 0)
+                                    .allowsHitTesting(tabs.id == item.id)
+                                    .accessibilityHidden(tabs.id != item.id)
+                                    .zIndex(tabs.id == item.id ? 1 : 0)
+                            }
+                        }
+                        .safeAreaInset(edge: .bottom, spacing: 0) { floatingPhoneTabBar }
+                    } else {
+                        TabView(selection: tabSelectionBinding) {
+                            pageStack(.files).tabItem { tabLabel(filesDestination) }.tag(TabID.files)
+                            pageStack(.signing).tabItem { tabLabel(signingDestination) }.tag(TabID.signing)
+                            pageStack(.packages).tabItem { tabLabel(packagesDestination) }.tag(TabID.packages)
+                            pageStack(.downloads).tabItem { tabLabel(downloadsDestination) }.badge(downloadsBadge).tag(TabID.downloads)
+                            pageStack(.search).tabItem { tabLabel(searchDestination) }.tag(TabID.search)
+                            pageStack(.accounts).tabItem { tabLabel(accountsDestination) }.tag(TabID.accounts)
+                        }
+                        .toolbar(.hidden, for: .tabBar)
+                        .safeAreaInset(edge: .bottom, spacing: 0) { phoneTabBar }
+                    }
                 }
                 .background {
                     TabReselectScroll(
@@ -668,7 +667,7 @@ struct RootView: View {
                 Image(systemName: searchDestination.symbol)
                     .font(.system(size: 20, weight: tabs.id == .search ? .semibold : .medium))
                     .foregroundStyle(tabs.id == .search ? Color.accentColor : Color.secondary)
-                    .frame(width: 48, height: 48)
+                    .frame(width: 44, height: 44)
                     .background(.ultraThinMaterial, in: Circle())
                     .overlay(Circle().stroke(Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.10), lineWidth: 0.7))
                     .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.28 : 0.13), radius: 17, x: 0, y: 7)
