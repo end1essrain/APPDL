@@ -1751,9 +1751,417 @@ struct SigningConfigurationHomeView: View {
                             Image(systemName: "doc.on.clipboard")
                             Text("粘贴").lineLimit(1)
                         }
-                        .font(.system(size: 12, weight: .semibold))
-                        .frame(width: 87, height: 30)
+                        .font(.body.weight(.semibold))
+                        .frame(width: 124, height: 43)
                         .contentShape(Capsule())
                     }
                     .buttonStyle(.bordered)
                     .buttonBorderShape(.capsule)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Text("在页面复制设备 UDID 后，返回这里点击“粘贴”即可。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Section("签名配置") {
+                NavigationLink {
+                    SigningView(workspace: .certificates)
+                } label: {
+                    Label("证书", systemImage: "person.text.rectangle")
+                }
+                NavigationLink {
+                    SigningSourcesView { url in
+                        selectedIPAPath = url.path
+                    }
+                } label: {
+                    Label("软件源", systemImage: "shippingbox")
+                }
+                NavigationLink {
+                    InstallationSettingsView()
+                } label: {
+                    Label("安装类型", systemImage: "arrow.down.app")
+                }
+                NavigationLink {
+                    FeatherSigningOptionsView()
+                } label: {
+                    Label("签名默认配置", systemImage: "slider.horizontal.3")
+                }
+            }
+        }
+        .navigationTitle("")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+
+// Feather-style per-IPA property editor.
+private struct SigningPropertyEditorView: View {
+    let title: String
+    let initialValue: String
+    @Binding var value: String
+    @Environment(\.dismiss) private var dismiss
+    @State private var draft = ""
+
+    var body: some View {
+        Form {
+            TextField(title, text: $draft)
+                .textInputAutocapitalization(title == "标识符" ? .never : .words)
+                .autocorrectionDisabled(title == "标识符")
+        }
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("保存") {
+                    value = draft
+                    dismiss()
+                }
+            }
+        }
+        .onAppear { draft = value.isEmpty ? initialValue : value }
+    }
+}
+
+private struct SigningCustomOptionsView: View {
+    let ipaURL: URL?
+    @Binding var options: FeatherSigningOptions
+    let injectionURLs: [URL]
+    let onImportDylibs: () -> Void
+    let onRemoveDylib: (URL) -> Void
+
+    var body: some View {
+        List {
+            Section("当前 Dylib") {
+                NavigationLink {
+                    SigningInjectedDylibsView(
+                        title: "当前 Dylib",
+                        files: injectionURLs,
+                        onImport: onImportDylibs,
+                        onRemove: onRemoveDylib
+                    )
+                } label: {
+                    HStack {
+                        Label("当前 Dylib", systemImage: "curlybraces")
+                        Spacer(minLength: 0)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            Section("应用组件") {
+                NavigationLink {
+                    SigningFrameworksAndPluginsView(ipaURL: ipaURL, options: $options)
+                } label: {
+                    Label("框架与插件", systemImage: "puzzlepiece.extension")
+                }
+                NavigationLink {
+                    SigningEntitlementsPlaceholderView(options: $options)
+                } label: {
+                    Label("授权", systemImage: "checkmark.seal")
+                }
+            }
+            Section("插件") {
+                NavigationLink {
+                    SigningPluginInjectionOptionsView(options: $options)
+                } label: {
+                    Label("插件注入设置", systemImage: "shippingbox")
+                }
+            }
+        }
+        .navigationTitle("自定义")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct SigningPluginInjectionOptionsView: View {
+    @Binding var options: FeatherSigningOptions
+
+    var body: some View {
+        Form {
+            Section("注入") {
+                Picker("注入路径", selection: $options.injectPath) {
+                    ForEach(FeatherSigningOptions.InjectPath.allCases, id: \.self) { value in
+                        Text(value.rawValue).tag(value)
+                    }
+                }
+                Picker("注入目录", selection: $options.injectFolder) {
+                    ForEach(FeatherSigningOptions.InjectFolder.allCases, id: \.self) { value in
+                        Text(value.rawValue).tag(value)
+                    }
+                }
+                Toggle("注入到扩展", isOn: $options.injectIntoExtensions)
+            }
+            Section {
+                Text("以上设置会应用于当前 IPA 的本次签名，并传入动态库注入流程。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle("插件")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct SigningInjectedDylibsView: View {
+    let title: String
+    let files: [URL]
+    let onImport: () -> Void
+    let onRemove: (URL) -> Void
+
+    var body: some View {
+        List {
+            if files.isEmpty {
+                Text("暂无已导入的动态库").foregroundStyle(.secondary)
+            } else {
+                ForEach(files, id: \.absoluteString) { url in
+                    Text(url.lastPathComponent)
+                        .swipeActions(edge: .trailing) {
+                            Button(role: .destructive) { onRemove(url) } label: {
+                                Label("删除", systemImage: "trash")
+                            }
+                        }
+                }
+            }
+            Button(action: onImport) {
+                Label("导入 Dylib", systemImage: "plus")
+            }
+        }
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct SigningFrameworksAndPluginsView: View {
+    let ipaURL: URL?
+    @Binding var options: FeatherSigningOptions
+    @State private var paths: [String] = []
+
+    var body: some View {
+        List {
+            if paths.isEmpty {
+                Text("未发现框架或插件，或尚未选择 IPA。")
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(paths, id: \.self) { path in
+                    Toggle(path, isOn: Binding(
+                        get: { options.removeFiles.contains(path) },
+                        set: { enabled in
+                            if enabled {
+                                if !options.removeFiles.contains(path) {
+                                    options.removeFiles.append(path)
+                                }
+                            } else {
+                                options.removeFiles.removeAll { $0 == path }
+                            }
+                        }
+                    ))
+                }
+            }
+        }
+        .navigationTitle("框架与插件")
+        .navigationBarTitleDisplayMode(.inline)
+        .task { loadComponents() }
+    }
+
+    private func loadComponents() {
+        guard let ipaURL, let archive = try? Archive(url: ipaURL, accessMode: .read) else { return }
+        var found = Set<String>()
+        for entry in archive {
+            let parts = entry.path.split(separator: "/").map(String.init)
+            guard let appIndex = parts.firstIndex(where: { $0.hasSuffix(".app") }) else { continue }
+            let relative = Array(parts.dropFirst(appIndex + 1))
+            guard relative.count >= 2 else { continue }
+            if relative[0] == "Frameworks" || relative[0] == "PlugIns" {
+                let component = relative[0] + "/" + relative[1]
+                found.insert(component)
+            }
+        }
+        paths = found.sorted()
+    }
+}
+
+private struct SigningEntitlementsPlaceholderView: View {
+    @Binding var options: FeatherSigningOptions
+    @State private var importing = false
+
+    var body: some View {
+        Form {
+            if let url = options.appEntitlementsFile {
+                LabeledContent("当前授权文件", value: url.lastPathComponent)
+            } else {
+                Text("尚未选择自定义授权文件").foregroundStyle(.secondary)
+            }
+            Button {
+                importing = true
+            } label: {
+                Label("选择授权文件", systemImage: "folder")
+            }
+        }
+        .navigationTitle("授权")
+        .navigationBarTitleDisplayMode(.inline)
+        .fileImporter(
+            isPresented: $importing,
+            allowedContentTypes: [UTType(filenameExtension: "entitlements") ?? .data, UTType(filenameExtension: "plist") ?? .data, .xml],
+            allowsMultipleSelection: false
+        ) { result in
+            guard case .success(let urls) = result, let source = urls.first else { return }
+            let access = source.startAccessingSecurityScopedResource()
+            defer { if access { source.stopAccessingSecurityScopedResource() } }
+            let destinationDirectory = SigningService.rootDirectory.appendingPathComponent("Entitlements", isDirectory: true)
+            try? FileManager.default.createDirectory(at: destinationDirectory, withIntermediateDirectories: true)
+            let destination = destinationDirectory.appendingPathComponent(source.lastPathComponent)
+            try? FileManager.default.removeItem(at: destination)
+            if (try? FileManager.default.copyItem(at: source, to: destination)) != nil {
+                options.appEntitlementsFile = destination
+            }
+        }
+    }
+}
+
+
+// Feather certificate import flow adapted to iPadn's local SigningService.
+// Copyright (C) Feather contributors. See https://github.com/claration/Feather.
+private extension UTType {
+    static let pkcs12Certificate = UTType(importedAs: "com.rsa.pkcs-12", conformingTo: .data)
+    static let mobileProvisionProfile = UTType(importedAs: "com.apple.mobileprovision", conformingTo: .data)
+}
+
+private struct SigningCertificateAddView: View {
+    @Environment(\.dismiss) private var dismiss
+    let onImported: (SigningCertificate) -> Void
+
+    @State private var p12URL: URL?
+    @State private var profileURL: URL?
+    @State private var p12Password = ""
+    @State private var nickname = ""
+    @State private var isFileImporterPresented = false
+    @State private var isImportingProfile = false
+    @State private var isSaving = false
+    @State private var errorMessage: String?
+
+    private var canSave: Bool { p12URL != nil && profileURL != nil && !isSaving }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("文件") {
+                    importRow(title: "导入证书文件", file: p12URL) {
+                        isImportingProfile = false
+                        isFileImporterPresented = true
+                    }
+                    importRow(title: "导入描述文件", file: profileURL) {
+                        isImportingProfile = true
+                        isFileImporterPresented = true
+                    }
+                }
+                Section {
+                    SecureField("输入密码", text: $p12Password)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                } header: {
+                    Text("密码")
+                } footer: {
+                    Text("输入你的私钥的密码。没有密码则留空。")
+                }
+                Section {
+                    TextField("昵称（可选）", text: $nickname)
+                        .textInputAutocapitalization(.words)
+                }
+            }
+            .navigationTitle("新证书")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button { dismiss() } label: {
+                        Image(systemName: "xmark")
+                    }
+                    .accessibilityLabel("关闭")
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(isSaving ? "保存中…" : "保存") {
+                        saveCertificate()
+                    }
+                    .disabled(!canSave)
+                }
+            }
+        }
+        .fileImporter(
+            isPresented: $isFileImporterPresented,
+            allowedContentTypes: [isImportingProfile ? .mobileProvisionProfile : .pkcs12Certificate],
+            allowsMultipleSelection: false
+        ) { result in
+            handleFileResult(result, isProfile: isImportingProfile)
+        }
+        .alert("证书导入失败", isPresented: Binding(
+            get: { errorMessage != nil },
+            set: { if !$0 { errorMessage = nil } }
+        )) {
+            Button("好", role: .cancel) { errorMessage = nil }
+        } message: {
+            Text(errorMessage ?? "")
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
+
+    @ViewBuilder
+    private func importRow(title: String, file: URL?, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack {
+                Text(file?.lastPathComponent ?? title)
+                    .foregroundStyle(file == nil ? Color.accentColor : Color.secondary)
+                    .lineLimit(1)
+                Spacer(minLength: 8)
+                if file != nil {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(file != nil)
+    }
+
+    private func handleFileResult(_ result: Result<[URL], Error>, isProfile: Bool) {
+        switch result {
+        case .failure(let error):
+            errorMessage = error.localizedDescription
+        case .success(let urls):
+            guard let url = urls.first else { return }
+            let expected = isProfile ? "mobileprovision" : "p12"
+            guard url.pathExtension.lowercased() == expected else {
+                errorMessage = isProfile ? "请选择 .mobileprovision 描述文件。" : "请选择 .p12 证书文件。"
+                return
+            }
+            if isProfile { profileURL = url } else { p12URL = url }
+        }
+    }
+
+    private func saveCertificate() {
+        guard let p12URL, let profileURL else { return }
+        isSaving = true
+        let password = p12Password
+        let customName = nickname.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        Task {
+            do {
+                let certificate = try await Task.detached(priority: .userInitiated) {
+                    let imported = try SigningService.importCertificate(
+                        p12URL: p12URL,
+                        profileURL: profileURL,
+                        password: password
+                    )
+                    if !customName.isEmpty {
+                        try SigningService.renameCertificate(imported, to: customName)
+                    }
+                    return SigningService.loadCertificates().first(where: { $0.id == imported.id }) ?? imported
+                }.value
+                onImported(certificate)
+                dismiss()
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+            isSaving = false
+        }
+    }
+}
