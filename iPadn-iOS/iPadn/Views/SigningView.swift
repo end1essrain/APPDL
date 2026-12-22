@@ -312,9 +312,7 @@ struct SigningView: View {
                             Text("导入证书")
                                 .font(.headline)
                                 .foregroundStyle(.white)
-                                .fixedSize()
-                                .padding(.horizontal, 28)
-                                .padding(.vertical, 10)
+                                .frame(width: 190, height: 40)
                                 .background(Color.green, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
                         .buttonStyle(.plain)
@@ -336,8 +334,7 @@ struct SigningView: View {
                                 }
                             }
                             .foregroundStyle(.white)
-                            .padding(.horizontal, 28)
-                            .padding(.vertical, 10)
+                            .frame(width: 190, height: 40)
                             .background(Color.blue, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
                         .buttonStyle(.plain)
