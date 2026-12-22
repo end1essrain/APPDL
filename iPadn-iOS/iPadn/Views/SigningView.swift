@@ -1497,7 +1497,7 @@ struct FeatherSigningOptionsView: View {
                 ForEach(FeatherSigningOptions.SigningOption.allCases.filter { $0 != .onlyModify }, id: \.self) {
                     Text($0.localizedDescription).tag($0)
                 }
-            } label: { Label("签名类型", systemImage: "pencil.circle.fill") }
+            } label: { Label("签名类型", systemImage: "pencil.circle") }
             Text("“仅修改”模式尚未实现，暂时不提供选择；当前仅保留完整签名流程。")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
