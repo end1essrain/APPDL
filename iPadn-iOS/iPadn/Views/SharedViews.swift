@@ -610,7 +610,7 @@ struct RootView: View {
                     VStack(spacing: 4) {
                         ZStack(alignment: .topTrailing) {
                             Image(systemName: item.id == .signing ? "checkmark.seal.fill" : item.symbol)
-                                .font(.system(size: 22, weight: tabs.id == item.id ? .semibold : .regular))
+                                .font(.system(size: 10, weight: tabs.id == item.id ? .semibold : .regular))
                             if item.id == .downloads && downloadsBadge > 0 {
                                 Text(downloadsBadge > 99 ? "99+" : "\(downloadsBadge)")
                                     .font(.system(size: 8, weight: .bold))
@@ -665,7 +665,7 @@ struct RootView: View {
                 store.selectTab(.search)
             } label: {
                 Image(systemName: searchDestination.symbol)
-                    .font(.system(size: 22, weight: tabs.id == .search ? .semibold : .medium))
+                    .font(.system(size: 17, weight: tabs.id == .search ? .semibold : .medium))
                     .foregroundStyle(tabs.id == .search ? Color.accentColor : Color.secondary)
                     .frame(width: 48, height: 48)
                     .background(.ultraThinMaterial, in: Circle())
