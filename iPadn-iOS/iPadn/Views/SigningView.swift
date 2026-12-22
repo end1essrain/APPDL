@@ -574,19 +574,25 @@ struct SigningView: View {
                 }
             }
         }
-        .fileImporter(
-            isPresented: $importingIPA,
-            allowedContentTypes: [UTType(filenameExtension: "ipa") ?? .data],
-            allowsMultipleSelection: false
-        ) { result in
-            handleIPASelection(result)
+        .sheet(isPresented: $importingIPA) {
+            SystemDocumentPicker(
+                contentTypes: [.item, .data, .archive],
+                allowsMultipleSelection: false
+            ) { result in
+                importingIPA = false
+                handleIPASelection(result)
+            }
+            .ignoresSafeArea()
         }
-        .fileImporter(
-            isPresented: $importingDylibs,
-            allowedContentTypes: [UTType(filenameExtension: "dylib") ?? .data],
-            allowsMultipleSelection: true
-        ) { result in
-            handleDylibSelection(result)
+        .sheet(isPresented: $importingDylibs) {
+            SystemDocumentPicker(
+                contentTypes: [.item, .data],
+                allowsMultipleSelection: true
+            ) { result in
+                importingDylibs = false
+                handleDylibSelection(result)
+            }
+            .ignoresSafeArea()
         }
 .sheet(isPresented: $showingAddCertificateSheet) {
             SigningCertificateAddView { certificate in
@@ -1994,21 +2000,24 @@ private struct SigningEntitlementsPlaceholderView: View {
         }
         .navigationTitle("授权")
         .navigationBarTitleDisplayMode(.inline)
-        .fileImporter(
-            isPresented: $importing,
-            allowedContentTypes: [UTType(filenameExtension: "entitlements") ?? .data, UTType(filenameExtension: "plist") ?? .data, .xml],
-            allowsMultipleSelection: false
-        ) { result in
-            guard case .success(let urls) = result, let source = urls.first else { return }
-            let access = source.startAccessingSecurityScopedResource()
-            defer { if access { source.stopAccessingSecurityScopedResource() } }
-            let destinationDirectory = SigningService.rootDirectory.appendingPathComponent("Entitlements", isDirectory: true)
-            try? FileManager.default.createDirectory(at: destinationDirectory, withIntermediateDirectories: true)
-            let destination = destinationDirectory.appendingPathComponent(source.lastPathComponent)
-            try? FileManager.default.removeItem(at: destination)
-            if (try? FileManager.default.copyItem(at: source, to: destination)) != nil {
-                options.appEntitlementsFile = destination
+        .sheet(isPresented: $importing) {
+            SystemDocumentPicker(
+                contentTypes: [.data, .xml],
+                allowsMultipleSelection: false
+            ) { result in
+                importing = false
+                guard case .success(let urls) = result, let source = urls.first else { return }
+                let access = source.startAccessingSecurityScopedResource()
+                defer { if access { source.stopAccessingSecurityScopedResource() } }
+                let destinationDirectory = SigningService.rootDirectory.appendingPathComponent("Entitlements", isDirectory: true)
+                try? FileManager.default.createDirectory(at: destinationDirectory, withIntermediateDirectories: true)
+                let destination = destinationDirectory.appendingPathComponent(source.lastPathComponent)
+                try? FileManager.default.removeItem(at: destination)
+                if (try? FileManager.default.copyItem(at: source, to: destination)) != nil {
+                    options.appEntitlementsFile = destination
+                }
             }
+            .ignoresSafeArea()
         }
     }
 }
@@ -2080,12 +2089,15 @@ private struct SigningCertificateAddView: View {
                 }
             }
         }
-        .fileImporter(
-            isPresented: $isFileImporterPresented,
-            allowedContentTypes: [isImportingProfile ? .mobileProvisionProfile : .pkcs12Certificate],
-            allowsMultipleSelection: false
-        ) { result in
-            handleFileResult(result, isProfile: isImportingProfile)
+        .sheet(isPresented: $isFileImporterPresented) {
+            SystemDocumentPicker(
+                contentTypes: [isImportingProfile ? .mobileProvisionProfile : .pkcs12Certificate],
+                allowsMultipleSelection: false
+            ) { result in
+                isFileImporterPresented = false
+                handleFileResult(result, isProfile: isImportingProfile)
+            }
+            .ignoresSafeArea()
         }
         .alert("证书导入失败", isPresented: Binding(
             get: { errorMessage != nil },
