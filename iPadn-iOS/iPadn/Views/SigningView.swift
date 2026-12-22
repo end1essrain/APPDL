@@ -500,7 +500,7 @@ struct SigningView: View {
                     NavigationLink {
                         FeatherSigningOptionsView()
                     } label: {
-                        Label("签名默认配置", systemImage: "slider.horizontal.3")
+                        Label("默认配置", systemImage: "slider.horizontal.3")
                     }
 
 
@@ -1497,7 +1497,7 @@ struct FeatherSigningOptionsView: View {
                 ForEach(FeatherSigningOptions.SigningOption.allCases.filter { $0 != .onlyModify }, id: \.self) {
                     Text($0.localizedDescription).tag($0)
                 }
-            } label: { Label("签名类型", systemImage: "signature") }
+            } label: { Label("签名类型", systemImage: "pencil.circle.fill") }
             Text("“仅修改”模式尚未实现，暂时不提供选择；当前仅保留完整签名流程。")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
@@ -1602,7 +1602,7 @@ struct FeatherSigningOptionsView: View {
             entitlementsSection
             experimentalSection
         }
-        .navigationTitle(temporaryOptions == nil ? "签名选项" : "Properties")
+        .navigationTitle(temporaryOptions == nil ? "默认签名配置" : "属性")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             if options.signingOption == .onlyModify { options.signingOption = .default }
@@ -1776,7 +1776,7 @@ struct SigningConfigurationHomeView: View {
                 NavigationLink {
                     FeatherSigningOptionsView()
                 } label: {
-                    Label("签名默认配置", systemImage: "slider.horizontal.3")
+                    Label("默认配置", systemImage: "slider.horizontal.3")
                 }
             }
         }
@@ -1914,7 +1914,7 @@ private struct SigningInjectedDylibsView: View {
                 }
             }
             Button(action: onImport) {
-                Label("导入 Dylib", systemImage: "plus")
+                Text("导入 Dylib")
             }
         }
         .navigationTitle(title)
@@ -1985,7 +1985,7 @@ private struct SigningEntitlementsPlaceholderView: View {
             Button {
                 importing = true
             } label: {
-                Label("选择授权文件", systemImage: "folder")
+                Text("选择授权文件")
             }
         }
         .navigationTitle("授权")
