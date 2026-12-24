@@ -3,6 +3,7 @@ import UniformTypeIdentifiers
 import UIKit
 import PhotosUI
 import ZIPFoundation
+import Security
 
 @MainActor
 final class SigningLogStore: ObservableObject {
@@ -646,11 +647,19 @@ struct SigningView: View {
             isPresented: $showingRemoteCertificateChoices,
             titleVisibility: .visible
         ) {
-            Button("账号一") {
-                Task { await importRemoteCertificate(accountName: "账号一") }
-            }
-            Button("账号二") {
-                Task { await importRemoteCertificate(accountName: "账号二") }
+            ForEach(["账号一", "账号二"], id: \.self) { accountName in
+                if let payload = pendingRemoteCertificates[accountName] {
+                    Button {
+                        Task { await importRemoteCertificate(accountName: accountName) }
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(remoteCertificateDisplayName(from: payload))
+                            Text(accountName)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
             }
             Button("全部导入") {
                 Task {
@@ -662,7 +671,7 @@ struct SigningView: View {
                 pendingRemoteCertificates.removeAll()
             }
         } message: {
-            Text("请选择要导入的证书 两个账号的证书相互独立")
+            Text("证书名称显示在上方，账号来源显示在下方")
         }
         .sheet(isPresented: $showingRenameCertificate) {
             NavigationStack {
@@ -1077,9 +1086,8 @@ struct SigningView: View {
                 } else if let password = accountResult["p12_password"] as? String {
                     normalizedCertificate["p12_password"] = password
                 }
-                if let name = accountResult["name"] as? String {
-                    normalizedCertificate["name"] = name
-                }
+                // Keep the account label separate; it must never overwrite the certificate's own name.
+                normalizedCertificate["_remoteAccountLabel"] = accountName
                 available[accountName] = normalizedCertificate
             }
 
@@ -1103,6 +1111,33 @@ struct SigningView: View {
         } catch {
             errorMessage = "远程获取失败：\\(error.localizedDescription)"
         }
+    }
+
+    private func remoteCertificateDisplayName(from payload: [String: Any]) -> String {
+        if let name = (payload["name"] as? String)?
+            .trimmingCharacters(in: .whitespacesAndNewlines),
+           !name.isEmpty {
+            return name
+        }
+
+        guard let p12Text = payload["p12"] as? String,
+              let p12Data = Data(base64Encoded: p12Text, options: [.ignoreUnknownCharacters]),
+              !p12Data.isEmpty else {
+            return "开发者证书"
+        }
+        let password = payload["p12_password"] as? String ?? "1"
+        let options: [String: Any] = [kSecImportExportPassphrase as String: password]
+        var importedItems: CFArray?
+        guard SecPKCS12Import(p12Data as CFData, options as CFDictionary, &importedItems) == errSecSuccess,
+              let items = importedItems as? [[String: Any]],
+              let first = items.first,
+              let chain = first[kSecImportItemCertChain as String] as? [SecCertificate],
+              let certificate = chain.first,
+              let summary = SecCertificateCopySubjectSummary(certificate) as String?,
+              !summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return "开发者证书"
+        }
+        return summary
     }
 
     @MainActor
