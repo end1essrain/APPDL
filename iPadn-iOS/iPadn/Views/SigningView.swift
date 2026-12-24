@@ -634,7 +634,7 @@ struct SigningView: View {
                 onExit: { showingSigningProgress = false }
             )
         }
-        .alert("签名", isPresented: Binding(
+        .alert(remoteErrorAlertTitle, isPresented: Binding(
             get: { errorMessage != nil },
             set: { if !$0 { errorMessage = nil } }
         )) {
@@ -647,7 +647,7 @@ struct SigningView: View {
             isPresented: $showingRemoteCertificateChoices,
             titleVisibility: .visible
         ) {
-            ForEach(["账号一", "账号二"], id: \.self) { accountName in
+            ForEach(["账号1", "账号2"], id: \.self) { accountName in
                 if let payload = pendingRemoteCertificates[accountName] {
                     Button {
                         Task { await importRemoteCertificate(accountName: accountName) }
@@ -663,8 +663,12 @@ struct SigningView: View {
             }
             Button("全部导入") {
                 Task {
-                    await importRemoteCertificate(accountName: "账号一")
-                    await importRemoteCertificate(accountName: "账号二")
+                    let firstImported = await importRemoteCertificate(accountName: "账号1", showSuccess: false)
+                    let secondImported = await importRemoteCertificate(accountName: "账号2", showSuccess: false)
+                    if firstImported && secondImported {
+                        remoteErrorAlertTitle = "远程获取证书"
+                        errorMessage = "已成功导入账号1、账号2"
+                    }
                 }
             }
             Button("取消", role: .cancel) {
@@ -1054,8 +1058,8 @@ struct SigningView: View {
             for accountResult in accountResults {
                 let accountID = (accountResult["id"] as? String)?
                     .trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
-                let accountName = accountID == "account1" ? "账号一"
-                    : accountID == "account2" ? "账号二"
+                let accountName = accountID == "account1" ? "账号1"
+                    : accountID == "account2" ? "账号2"
                     : ((accountResult["name"] as? String)?
                         .trimmingCharacters(in: .whitespacesAndNewlines)
                         .flatMap { $0.isEmpty ? nil : $0 } ?? "未知账号")
@@ -1141,15 +1145,16 @@ struct SigningView: View {
     }
 
     @MainActor
-    private func importRemoteCertificate(accountName: String) async {
+    private func importRemoteCertificate(accountName: String, showSuccess: Bool = true) async -> Bool {
         guard let payload = pendingRemoteCertificates[accountName],
               let p12Text = payload["p12"] as? String,
               let profileText = payload["mobileprovision"] as? String,
               let p12Data = Data(base64Encoded: p12Text, options: [.ignoreUnknownCharacters]),
               let profileData = Data(base64Encoded: profileText, options: [.ignoreUnknownCharacters]),
               !p12Data.isEmpty, !profileData.isEmpty else {
+            remoteErrorAlertTitle = "远程获取证书"
             errorMessage = "\(accountName)证书数据不完整，无法导入。"
-            return
+            return false
         }
 
         let password = (payload["p12_password"] as? String) ?? "1"
@@ -1184,9 +1189,15 @@ struct SigningView: View {
                 certificatePassword = password
             }
             pendingRemoteCertificates.removeValue(forKey: accountName)
-            errorMessage = "\(accountName)证书和描述文件已成功导入。\nUDID：\(deviceUDID)"
+            if showSuccess {
+                remoteErrorAlertTitle = "远程获取证书"
+                errorMessage = "已成功导入\(accountName)"
+            }
+            return true
         } catch {
+            remoteErrorAlertTitle = "远程获取证书"
             errorMessage = "\(accountName)证书导入失败：\(error.localizedDescription)"
+            return false
         }
     }
 }
