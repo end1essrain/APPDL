@@ -648,7 +648,7 @@ struct SigningView: View {
             Text(errorMessage ?? "")
         }
         .confirmationDialog(
-            "检测到两个账号均有可用证书",
+            "请选择要导入的证书",
             isPresented: $showingRemoteCertificateChoices,
             titleVisibility: .visible
         ) {
@@ -680,7 +680,7 @@ struct SigningView: View {
                 pendingRemoteCertificates.removeAll()
             }
         } message: {
-            Text("证书名称显示在上方，账号来源显示在下方")
+            Text("检测到两个账号均有可用证书。")
         }
         .sheet(isPresented: $showingRenameCertificate) {
             NavigationStack {
