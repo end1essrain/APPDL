@@ -2,9 +2,13 @@ name: Build iPadn
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+      - php-api-migration
   pull_request:
-    branches: [main]
+    branches:
+      - main
+      - php-api-migration
   workflow_dispatch:
     inputs:
       run_tests:
