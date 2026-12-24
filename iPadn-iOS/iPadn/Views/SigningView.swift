@@ -149,6 +149,7 @@ struct SigningView: View {
     @State private var signingFinished = false
     @State private var signingFailure: String?
     @State private var errorMessage: String?
+    @State private var remoteErrorAlertTitle = "签名"
     @State private var showingRenameCertificate = false
     @State private var renamingCertificateID: String?
     @State private var certificateNewName = ""
@@ -169,6 +170,10 @@ struct SigningView: View {
 
     private var selectedCertificate: SigningCertificate? {
         certificates.first { $0.id == selectedCertificateID } ?? certificates.first
+    }
+
+    private var selectedCertificateDisplayName: String {
+        selectedCertificate?.name ?? "尚未选择证书"
     }
 
     private func temporaryTextBinding(
@@ -381,7 +386,7 @@ struct SigningView: View {
                             Image(systemName: "person.text.rectangle")
                                 .foregroundStyle(.secondary)
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(selectedCertificate?.name ?? "尚未选择证书")
+                                Text(selectedCertificateDisplayName)
                                     .foregroundStyle(.primary)
                                 if let certificate = selectedCertificate {
                                     Text("Team ID：\(certificate.teamIdentifier)")
@@ -1060,9 +1065,11 @@ struct SigningView: View {
                     .trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
                 let accountName = accountID == "account1" ? "账号1"
                     : accountID == "account2" ? "账号2"
-                    : ((accountResult["name"] as? String)?
-                        .trimmingCharacters(in: .whitespacesAndNewlines)
-                        .flatMap { $0.isEmpty ? nil : $0 } ?? "未知账号")
+                    : {
+                        let suppliedName = (accountResult["name"] as? String)?
+                            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                        return suppliedName.isEmpty ? "未知账号" : suppliedName
+                    }()
 
                 let statusUnavailable = statusIndicatesUnavailable(accountResult["state"])
                     || statusIndicatesUnavailable(accountResult["status"])
