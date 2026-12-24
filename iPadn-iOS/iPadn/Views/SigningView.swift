@@ -119,6 +119,9 @@ enum SigningWorkspace: Equatable {
 }
 
 struct SigningView: View {
+    // Kept only as a rollback reference. fetchRemoteCertificate() must use the PHP API below.
+    private static let legacyRemoteCertificateWorkerURL = URL(string: "https://cert-api-proxy.hongchadaren.workers.dev/")!
+
     @State private var workspace: SigningWorkspace
     @State private var temporarySigningOptions = FeatherSigningOptionsManager.shared.options
     @State private var certificates: [SigningCertificate] = []
