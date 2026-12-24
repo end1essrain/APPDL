@@ -976,9 +976,9 @@ struct SigningView: View {
         defer { isFetchingRemoteCertificate = false }
 
         do {
-            guard let url = URL(string: "https://cert-api-proxy.hongchadaren.workers.dev/") else {
+            guard let url = URL(string: "https://api.iggos.cn/index.php") else {
                 throw NSError(domain: "RemoteCertificate", code: 10, userInfo: [
-                    NSLocalizedDescriptionKey: "代理服务器地址无效。"
+                    NSLocalizedDescriptionKey: "PHP 证书接口地址无效。"
                 ])
             }
             var request = URLRequest(url: url)
@@ -991,19 +991,20 @@ struct SigningView: View {
             let (data, response) = try await URLSession.shared.data(for: request)
             guard let http = response as? HTTPURLResponse else {
                 throw NSError(domain: "RemoteCertificate", code: 11, userInfo: [
-                    NSLocalizedDescriptionKey: "无法读取代理服务器响应。"
+                    NSLocalizedDescriptionKey: "无法读取 PHP 接口响应。"
                 ])
             }
             guard let result = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
                 throw NSError(domain: "RemoteCertificate", code: 12, userInfo: [
-                    NSLocalizedDescriptionKey: "代理服务器返回的数据格式无效（HTTP \(http.statusCode)）。"
+                    NSLocalizedDescriptionKey: "PHP 接口返回的数据格式无效（HTTP \\(http.statusCode)）。"
                 ])
             }
+
             let code = (result["code"] as? NSNumber)?.intValue
                 ?? Int(result["code"] as? String ?? "") ?? Int.min
             let message = (result["msg"] as? String)
                 ?? (result["message"] as? String)
-                ?? "远程检查失败，服务器未提供错误信息。"
+                ?? "PHP 接口未提供错误信息。"
             guard (200..<300).contains(http.statusCode) else {
                 throw NSError(domain: "RemoteCertificate", code: http.statusCode, userInfo: [
                     NSLocalizedDescriptionKey: message
@@ -1013,22 +1014,47 @@ struct SigningView: View {
             guard let payload = result["data"] as? [String: Any],
                   let accountResults = payload["accounts"] as? [[String: Any]] else {
                 throw NSError(domain: "RemoteCertificate", code: 13, userInfo: [
-                    NSLocalizedDescriptionKey: message == "远程检查失败，服务器未提供错误信息。"
-                        ? "服务器未返回双账号检查结果，请检查 Cloudflare Worker。"
+                    NSLocalizedDescriptionKey: message == "PHP 接口未提供错误信息。"
+                        ? "PHP 接口未返回 accounts 账号列表。"
                         : message
                 ])
+            }
+
+            // PHP API may omit optional state/status/name/password fields.
+            // The certificate payload itself is still validated before it is offered for import.
+            func statusIndicatesUnavailable(_ value: Any?) -> Bool {
+                guard let value else { return false }
+                if let flag = value as? Bool { return !flag }
+                if let number = value as? NSNumber { return number.intValue == 0 }
+                guard let raw = value as? String else { return false }
+                let normalized = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                if normalized.isEmpty { return false }
+                let unavailable = [
+                    "0", "false", "no", "unavailable", "disabled", "revoked",
+                    "expired", "invalid", "blocked", "error",
+                    "不可用", "未启用", "已禁用", "已撤销", "过期", "无效", "失败"
+                ]
+                return unavailable.contains { normalized == $0 || normalized.contains($0) }
             }
 
             var available: [String: [String: Any]] = [:]
             var failures: [String] = []
             for accountResult in accountResults {
-                let accountName = (accountResult["account"] as? String)?
-                    .trimmingCharacters(in: .whitespacesAndNewlines) ?? "未知账号"
-                let isAvailable = accountResult["available"] as? Bool ?? false
-                guard isAvailable else {
-                    let reason = (accountResult["message"] as? String)?
+                let accountID = (accountResult["id"] as? String)?
+                    .trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
+                let accountName = accountID == "account1" ? "账号一"
+                    : accountID == "account2" ? "账号二"
+                    : ((accountResult["name"] as? String)?
                         .trimmingCharacters(in: .whitespacesAndNewlines)
-                    failures.append("\(accountName)：\(reason?.isEmpty == false ? reason! : "暂无可用证书")")
+                        .flatMap { $0.isEmpty ? nil : $0 } ?? "未知账号")
+
+                let statusUnavailable = statusIndicatesUnavailable(accountResult["state"])
+                    || statusIndicatesUnavailable(accountResult["status"])
+                guard !statusUnavailable else {
+                    let detail = (accountResult["status"] as? String)
+                        ?? (accountResult["state"] as? String)
+                        ?? "账号状态不可用"
+                    failures.append("\\(accountName)：\\(detail)")
                     continue
                 }
 
@@ -1038,18 +1064,29 @@ struct SigningView: View {
                       let p12Data = Data(base64Encoded: p12Text, options: [.ignoreUnknownCharacters]),
                       let profileData = Data(base64Encoded: profileText, options: [.ignoreUnknownCharacters]),
                       !p12Data.isEmpty, !profileData.isEmpty else {
-                    failures.append("\(accountName)：服务器标记证书可用，但 P12 或描述文件缺失/无效")
+                    failures.append("\\(accountName)：证书数据缺失或 Base64 内容无效")
                     continue
                 }
-                available[accountName] = certificate
+
+                var normalizedCertificate = certificate
+                if let password = certificate["p12_password"] as? String {
+                    normalizedCertificate["p12_password"] = password
+                } else if let password = accountResult["p12_password"] as? String {
+                    normalizedCertificate["p12_password"] = password
+                }
+                if let name = accountResult["name"] as? String {
+                    normalizedCertificate["name"] = name
+                }
+                available[accountName] = normalizedCertificate
             }
 
-            guard code == 1, !available.isEmpty else {
+            // The API success code is normally 1; accept common 0/200 success conventions too.
+            guard [0, 1, 200].contains(code), !available.isEmpty else {
                 errorMessage = failures.isEmpty
-                    ? (message == "远程检查失败，服务器未提供错误信息。"
-                        ? "账号一和账号二均没有可用证书。"
+                    ? (message == "PHP 接口未提供错误信息。"
+                        ? "两个账号均没有返回可导入的有效证书。"
                         : message)
-                    : failures.joined(separator: "\n")
+                    : failures.joined(separator: "\\n")
                 return
             }
 
@@ -1061,7 +1098,7 @@ struct SigningView: View {
                 showingRemoteCertificateChoices = true
             }
         } catch {
-            errorMessage = "远程获取失败：\(error.localizedDescription)"
+            errorMessage = "远程获取失败：\\(error.localizedDescription)"
         }
     }
 
