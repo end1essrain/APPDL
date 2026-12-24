@@ -680,7 +680,7 @@ struct SigningView: View {
                 pendingRemoteCertificates.removeAll()
             }
         } message: {
-            Text("检测到两个账号均有可用证书。")
+            Text("检测到两个账号均有可用证书")
         }
         .sheet(isPresented: $showingRenameCertificate) {
             NavigationStack {
