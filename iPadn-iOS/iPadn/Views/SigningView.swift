@@ -482,19 +482,19 @@ struct SigningView: View {
                     NavigationLink {
                         SigningView(workspace: .certificates)
                     } label: {
-                        Label("证书", systemImage: "person.text.rectangle")
+                        HStack(spacing: 12) { ColoredSettingsIcon(symbol: "person.text.rectangle.fill", color: .orange); Text("证书") }
                     }
                     NavigationLink {
                         SigningSourcesView { url in
                             selectedIPAPath = url.path
                         }
                     } label: {
-                        Label("软件源", systemImage: "shippingbox")
+                        HStack(spacing: 12) { ColoredSettingsIcon(symbol: "shippingbox.fill", color: .orange); Text("软件源") }
                     }
                     NavigationLink {
                         InstallationSettingsView()
                     } label: {
-                        Label("安装类型", systemImage: "arrow.down.app")
+                        HStack(spacing: 12) { ColoredSettingsIcon(symbol: "arrow.down.app.fill", color: .green); Text("安装类型") }
                     }
                 }
 
@@ -509,7 +509,7 @@ struct SigningView: View {
                     NavigationLink {
                         FeatherSigningOptionsView()
                     } label: {
-                        Label("默认配置", systemImage: "slider.horizontal.3")
+                        HStack(spacing: 12) { ColoredSettingsIcon(symbol: "slider.horizontal.3", color: .purple); Text("默认配置") }
                     }
 
 
@@ -553,7 +553,9 @@ struct SigningView: View {
             }
         .navigationTitle(workspace.title)
         .navigationBarTitleDisplayMode(.large)
-        .toolbar(workspace == .signing ? .hidden : .visible, for: .tabBar)
+        .toolbar(.hidden, for: .tabBar)
+        .toolbar(workspace == .signing ? .hidden : .visible, for: .navigationBar)
+        .safeAreaPadding(.bottom, workspace == .signing ? 96 : 0)
         .toolbar {
             if workspace == .certificates {
                 ToolbarItem(placement: .navigationBarTrailing) {
