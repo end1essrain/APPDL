@@ -201,32 +201,32 @@ struct SigningView: View {
                     NavigationLink {
                         SigningLibraryView { url in selectIPAForSigning(url) }
                     } label: {
-                        Label("资源库", systemImage: "square.stack.3d.up")
+                        HStack(spacing: 12) { ColoredSettingsIcon(symbol: "square.stack.3d.up.fill", color: .blue); Text("资源库") }
                     }
                     NavigationLink {
                         SigningSourcesView { url in selectIPAForSigning(url) }
                     } label: {
-                        Label("软件源", systemImage: "shippingbox")
+                        HStack(spacing: 12) { ColoredSettingsIcon(symbol: "shippingbox.fill", color: .orange); Text("软件源") }
                     }
                     NavigationLink {
                         SigningView(workspace: .certificates)
                     } label: {
-                        Label("证书", systemImage: "person.text.rectangle")
+                        HStack(spacing: 12) { ColoredSettingsIcon(symbol: "person.text.rectangle.fill", color: .orange); Text("证书") }
                     }
                     NavigationLink {
                         SigningView(workspace: .signing)
                     } label: {
-                        Label("签名", systemImage: "checkmark.seal")
+                        HStack(spacing: 12) { ColoredSettingsIcon(symbol: "checkmark.seal.fill", color: .green); Text("签名") }
                     }
                     NavigationLink {
                         SigningView(workspace: .configuration)
                     } label: {
-                        Label("签名配置", systemImage: "slider.horizontal.3")
+                        HStack(spacing: 12) { ColoredSettingsIcon(symbol: "slider.horizontal.3", color: .purple); Text("签名配置") }
                     }
                     NavigationLink {
                         InstalledAppsView()
                     } label: {
-                        Label("安装管理", systemImage: "iphone.and.arrow.down")
+                        HStack(spacing: 12) { ColoredSettingsIcon(symbol: "iphone.and.arrow.down", color: .cyan); Text("安装管理") }
                     }
                 }
             } else {
