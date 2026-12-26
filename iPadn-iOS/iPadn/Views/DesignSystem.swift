@@ -4,6 +4,21 @@ import QuartzCore
 
 // Visual language modeled on the App Store with the iPadn monochrome accent:
 // grouped backgrounds, capsule action buttons, ring progress, large titles.
+/// Compact colorful SF Symbols tile for settings navigation.
+struct ColoredSettingsIcon: View {
+    let symbol: String
+    let color: Color
+    var size: CGFloat = 34
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: size * 0.48, weight: .semibold))
+            .symbolRenderingMode(.hierarchical)
+            .foregroundStyle(color)
+            .frame(width: size, height: size)
+            .background(color.opacity(0.14), in: RoundedRectangle(cornerRadius: size * 0.27, style: .continuous))
+    }
+}
+
 enum UX {
     static func motion(_ reduceMotion: Bool) -> Animation? {
         reduceMotion ? nil : .spring(response: 0.38, dampingFraction: 0.9)
