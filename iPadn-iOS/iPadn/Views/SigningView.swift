@@ -554,7 +554,6 @@ struct SigningView: View {
         .navigationTitle(workspace.title)
         .navigationBarTitleDisplayMode(.large)
         .toolbar(.hidden, for: .tabBar)
-        .toolbar(workspace == .signing ? .hidden : .visible, for: .navigationBar)
         .safeAreaPadding(.bottom, workspace == .signing ? 96 : 0)
         .toolbar {
             if workspace == .certificates {
