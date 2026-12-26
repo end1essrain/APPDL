@@ -40,9 +40,11 @@ struct SettingsView: View {
     @State private var backupConflictPolicy: AccountBackupConflictPolicy = .skipExisting
     @State private var restoreDeviceIdentity = true
     @State private var clearCache = false
-    private func pageLink(_ page: Page, _ symbol: String, _ identifier: String) -> some View {
-        NavigationLink(value: AccountRoute.settings(page)) { Label(page.title, systemImage: symbol) }
-            .accessibilityIdentifier(identifier)
+    private func pageLink(_ page: Page, _ symbol: String, _ identifier: String, color: Color) -> some View {
+        NavigationLink(value: AccountRoute.settings(page)) {
+            HStack(spacing: 12) { ColoredSettingsIcon(symbol: symbol, color: color); Text(page.title) }
+        }
+        .accessibilityIdentifier(identifier)
     }
     var body: some View {
         ScrollViewReader { reader in
@@ -50,21 +52,21 @@ struct SettingsView: View {
             if page == .root {
             Section {
                 NavigationLink(value: AccountRoute.accountManagement) {
-                    Label("账号管理", systemImage: "person.crop.circle")
+                    HStack(spacing: 12) { ColoredSettingsIcon(symbol: "person.crop.circle.fill", color: .blue); Text("账号管理") }
                 }
                 .accessibilityIdentifier("settings.account-management")
                 NavigationLink(value: AccountRoute.purchased) {
-                    Label("已购", systemImage: "bag")
+                    HStack(spacing: 12) { ColoredSettingsIcon(symbol: "bag.fill", color: .orange); Text("已购") }
                 }
                 .accessibilityIdentifier("settings.purchased")
-                pageLink(.downloads, "arrow.down.circle", "settings.page.downloads")
-                pageLink(.follow, "bell", "settings.page.follow")
-                pageLink(.appearance, "paintbrush", "settings.page.appearance")
-                pageLink(.lock, "lock", "settings.page.lock")
-                pageLink(.sources, "clock.arrow.circlepath", "settings.page.sources")
-                NavigationLink(value: AccountRoute.installation) { Label("安装设置", systemImage: "arrow.down.app") }
+                pageLink(.downloads, "arrow.down.circle.fill", "settings.page.downloads", color: .blue)
+                pageLink(.follow, "bell.badge.fill", "settings.page.follow", color: .pink)
+                pageLink(.appearance, "paintpalette.fill", "settings.page.appearance", color: .purple)
+                pageLink(.lock, "lock.fill", "settings.page.lock", color: .orange)
+                pageLink(.sources, "clock.arrow.circlepath", "settings.page.sources", color: .teal)
+                NavigationLink(value: AccountRoute.installation) { HStack(spacing: 12) { ColoredSettingsIcon(symbol: "arrow.down.app.fill", color: .green); Text("安装设置") } }
                     .accessibilityIdentifier("settings.installation")
-                pageLink(.maintenance, "wrench.and.screwdriver", "settings.page.maintenance")
+                pageLink(.maintenance, "wrench.and.screwdriver.fill", "settings.page.maintenance", color: .indigo)
             }
             }
             if page == .downloads {
