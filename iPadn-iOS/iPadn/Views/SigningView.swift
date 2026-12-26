@@ -553,6 +553,7 @@ struct SigningView: View {
             }
         .navigationTitle(workspace.title)
         .navigationBarTitleDisplayMode(.large)
+        .toolbar(workspace == .signing ? .hidden : .visible, for: .tabBar)
         .toolbar {
             if workspace == .certificates {
                 ToolbarItem(placement: .navigationBarTrailing) {
