@@ -4,7 +4,7 @@ import QuartzCore
 
 // Visual language modeled on the App Store with the iPadn monochrome accent:
 // grouped backgrounds, capsule action buttons, ring progress, large titles.
-/// Compact colorful SF Symbols tile for settings navigation.
+/// White SF Symbols glyph on a solid, colorful rounded-square background.
 struct ColoredSettingsIcon: View {
     let symbol: String
     let color: Color
