@@ -12,10 +12,10 @@ struct ColoredSettingsIcon: View {
     var body: some View {
         Image(systemName: symbol)
             .font(.system(size: size * 0.48, weight: .semibold))
-            .symbolRenderingMode(.hierarchical)
-            .foregroundStyle(color)
+            .symbolRenderingMode(.monochrome)
+            .foregroundStyle(.white)
             .frame(width: size, height: size)
-            .background(color.opacity(0.14), in: RoundedRectangle(cornerRadius: size * 0.27, style: .continuous))
+            .background(color, in: RoundedRectangle(cornerRadius: size * 0.27, style: .continuous))
     }
 }
 
